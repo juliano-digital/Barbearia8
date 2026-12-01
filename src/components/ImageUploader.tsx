@@ -1,0 +1,74 @@
+import { useState, type ChangeEvent } from "react";
+import { Upload } from "lucide-react";
+import { supabase } from "../lib/supabase";
+
+const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+const maxBytes = 8 * 1024 * 1024;
+
+export function ImageUploader({
+  folder,
+  value,
+  onUploaded,
+}: {
+  folder: string;
+  value: string;
+  onUploaded: (url: string) => void;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+
+    setError("");
+    if (!allowedTypes.includes(file.type)) {
+      setError("Use uma imagem JPG, PNG ou WebP.");
+      return;
+    }
+    if (file.size > maxBytes) {
+      setError("A imagem deve ter no máximo 8 MB.");
+      return;
+    }
+    if (!supabase) {
+      setError("Configure o Supabase para enviar imagens.");
+      return;
+    }
+
+    setUploading(true);
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+    const path = `${folder}/${crypto.randomUUID()}-${safeName}`;
+    const { error: uploadError } = await supabase.storage
+      .from("site-media")
+      .upload(path, file, { cacheControl: "3600", upsert: false });
+
+    if (uploadError) {
+      setError(`Falha no upload: ${uploadError.message}`);
+      setUploading(false);
+      return;
+    }
+
+    const { data } = supabase.storage.from("site-media").getPublicUrl(path);
+    onUploaded(data.publicUrl);
+    setUploading(false);
+  }
+
+  return (
+    <div className="image-uploader">
+      {value && <img src={value} alt="Pré-visualização da imagem selecionada" />}
+      <label className="admin-upload-button">
+        <Upload size={15} />
+        {uploading ? "Enviando..." : value ? "Substituir imagem" : "Enviar imagem"}
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          disabled={uploading}
+          onChange={handleUpload}
+          hidden
+        />
+      </label>
+      {error && <p className="admin-error" role="alert">{error}</p>}
+    </div>
+  );
+}

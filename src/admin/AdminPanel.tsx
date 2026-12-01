@@ -1,0 +1,888 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import {
+  BarChart3,
+  Clock,
+  FileImage,
+  FileText,
+  HelpCircle,
+  Images,
+  LogOut,
+  MessageSquareQuote,
+  Scissors,
+  Settings,
+} from "lucide-react";
+import { ImageUploader } from "../components/ImageUploader";
+import { useAsyncData } from "../hooks/useAsyncData";
+import { useSiteSettings } from "../context/SiteSettingsContext";
+import { requireSupabase, supabase } from "../lib/supabase";
+import {
+  deleteFaq,
+  deleteBooking,
+  deletePage,
+  deletePageSection,
+  deleteService,
+  deleteTestimonial,
+  getAdminAnalyticsSummary,
+  listAdminFaqs,
+  listAdminPages,
+  listAdminSections,
+  listAdminServices,
+  listAdminTestimonials,
+  listBookings,
+  saveFaq,
+  savePage,
+  savePageSection,
+  saveService,
+  saveTestimonial,
+  updateBookingStatus,
+  updateSiteSettings,
+} from "../services/contentService";
+import type {
+  AnalyticsSummary,
+  BookingRecord,
+  BookingStatus,
+  FaqRecord,
+  Json,
+  PageRecord,
+  PageSectionRecord,
+  ServiceRecord,
+  SiteSettings,
+  TestimonialRecord,
+} from "../types/database";
+
+const navigation = [
+  { to: "/admin", label: "Visão geral", icon: BarChart3, end: true },
+  { to: "/admin/pages", label: "Páginas", icon: FileText },
+  { to: "/admin/services", label: "Serviços", icon: Scissors },
+  { to: "/admin/faqs", label: "Perguntas", icon: HelpCircle },
+  { to: "/admin/testimonials", label: "Depoimentos", icon: MessageSquareQuote },
+  { to: "/admin/agendamento", label: "Agendamentos", icon: Clock },
+  { to: "/admin/media", label: "Biblioteca de imagens", icon: Images },
+  { to: "/admin/settings", label: "Configurações", icon: Settings },
+];
+const reservedPageSlugs = ["inicio", "sobre", "servicos", "faq", "contato", "agendamento", "admin", "login", "pagina"];
+
+function messageOf(error: unknown) {
+  return error instanceof Error ? error.message : "Não foi possível concluir a operação.";
+}
+
+function slugify(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function jsonObject(value: unknown): value is Record<string, Json> {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  return Object.values(value).every((item) => isJson(item));
+}
+
+function isJson(value: unknown): value is Json {
+  if (value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return true;
+  }
+  if (Array.isArray(value)) return value.every(isJson);
+  if (typeof value !== "object") return false;
+  return Object.values(value).every(isJson);
+}
+
+function AdminPageHeader({ title, description, children, descriptionClassName }: { title: string; description: string; children?: ReactNode; descriptionClassName?: string }) {
+  return (
+    <div className="admin-page-header">
+      <div>
+        <p className="eyebrow"><span /> FIO BRUTO / PAINEL</p>
+        <h1>{title}</h1>
+        <p className={descriptionClassName}>{description}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function AdminNotice({ error, success }: { error?: string; success?: string }) {
+  if (error) return <p className="admin-error" role="alert">{error}</p>;
+  if (success) return <p className="admin-success" role="status">{success}</p>;
+  return null;
+}
+
+export function AdminLayout() {
+  const navigate = useNavigate();
+  const [logoutError, setLogoutError] = useState("");
+
+  async function logout() {
+    if (!supabase) return;
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      navigate("/admin/login", { replace: true });
+    } catch (reason) {
+      const message = messageOf(reason);
+      setLogoutError(message);
+      console.error("Falha ao encerrar a sessão administrativa:", message);
+    }
+  }
+
+  return (
+    <div className="admin-shell">
+      <aside className="admin-sidebar">
+        <Link to="/" className="admin-sidebar-brand"><Scissors size={21} /> FIO<span>.</span>BRUTO</Link>
+        <p className="admin-sidebar-label">CONTEÚDO DO SITE</p>
+        <nav aria-label="Navegação administrativa">
+          {navigation.map(({ to, label, icon: Icon, end }) => (
+            <NavLink key={to} to={to} end={end} className={({ isActive }) => isActive ? "admin-nav-link active" : "admin-nav-link"}>
+              <Icon size={17} /> {label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="admin-sidebar-bottom">
+          {logoutError && <p className="admin-error" role="alert">{logoutError}</p>}
+          <Link to="/" className="admin-nav-link"><FileImage size={17} /> Ver site</Link>
+          <button type="button" className="admin-nav-link admin-logout" onClick={() => void logout()}><LogOut size={17} /> Sair</button>
+        </div>
+      </aside>
+      <main className="admin-main"><Outlet /></main>
+    </div>
+  );
+}
+
+export function AdminDashboard() {
+  const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [startDate, setStartDate] = useState(() => {
+    const date = new Date();
+    date.setUTCDate(date.getUTCDate() - 29);
+    return date.toISOString().slice(0, 10);
+  });
+  const { data: summary, loading, error } = useAsyncData(
+    () => getAdminAnalyticsSummary(`${startDate}T00:00:00.000Z`, `${nextDate(endDate)}T00:00:00.000Z`),
+    [startDate, endDate],
+  );
+
+  return (
+    <>
+      <AdminPageHeader title="Visão geral" description="Acompanhe o movimento do site e as solicitações de contato.">
+        <div className="admin-date-range">
+          <label>De <input type="date" value={startDate} max={endDate} onChange={(event) => setStartDate(event.target.value)} /></label>
+          <label>Até <input type="date" value={endDate} min={startDate} onChange={(event) => setEndDate(event.target.value)} /></label>
+        </div>
+      </AdminPageHeader>
+      {error && <AdminNotice error={error} />}
+      {loading && <p>Carregando métricas...</p>}
+      {summary && <DashboardMetrics summary={summary} />}
+    </>
+  );
+}
+
+function nextDate(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + 1));
+  return date.toISOString().slice(0, 10);
+}
+
+function DashboardMetrics({ summary }: { summary: AnalyticsSummary }) {
+  const maxViews = Math.max(1, ...summary.daily_views.map((item) => item.views));
+  return (
+    <div className="admin-dashboard-content">
+      <div className="admin-stat-grid">
+        <StatCard label="Visualizações" value={summary.page_views} />
+        <StatCard label="Visitantes únicos" value={summary.unique_visitors} />
+        <StatCard label="Eventos registrados" value={summary.total_events} />
+        <StatCard label="Solicitações de contato" value={summary.contact_submissions} />
+      </div>
+      <section className="admin-panel-card">
+        <h2>Visualizações por dia</h2>
+        {summary.daily_views.length === 0 ? <p className="admin-muted">Sem dados no período selecionado.</p> : (
+          <div className="admin-chart" aria-label="Gráfico de visualizações diárias">
+            {summary.daily_views.map((day) => (
+              <div className="admin-chart-column" key={day.day} title={`${day.day}: ${day.views}`}>
+                <span style={{ height: `${Math.max(3, (day.views / maxViews) * 100)}%` }} />
+                <small>{day.day.slice(8)}</small>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+      <div className="admin-two-column">
+        <TopList title="Páginas mais acessadas" items={summary.top_pages.map((item) => ({ label: item.page_path, value: item.views }))} />
+        <TopList title="Serviços consultados" items={summary.top_services.map((item) => ({ label: item.service ?? "Sem identificação", value: item.views }))} />
+      </div>
+    </div>
+  );
+}
+
+function StatCard({ label, value }: { label: string; value: number }) {
+  return <article className="admin-stat-card"><span>{label}</span><strong>{value.toLocaleString("pt-BR")}</strong></article>;
+}
+
+function TopList({ title, items }: { title: string; items: Array<{ label: string; value: number }> }) {
+  return (
+    <section className="admin-panel-card">
+      <h2>{title}</h2>
+      {items.length === 0 ? <p className="admin-muted">Sem dados no período selecionado.</p> : (
+        <ol className="admin-top-list">{items.map((item) => <li key={item.label}><span>{item.label}</span><b>{item.value}</b></li>)}</ol>
+      )}
+    </section>
+  );
+}
+
+export function PagesManager() {
+  const { data: pages, loading, error, reload } = useAsyncData(listAdminPages, []);
+  const [editing, setEditing] = useState<PageRecord | "new" | null>(null);
+  const [selectedId, setSelectedId] = useState("");
+  const activePage = pages?.find((page) => page.id === selectedId) ?? pages?.[0] ?? null;
+
+  async function removePage(page: PageRecord) {
+    if (reservedPageSlugs.includes(page.slug)) {
+      window.alert("Esta página faz parte da estrutura do site e não pode ser excluída.");
+      return;
+    }
+    if (!window.confirm(`Excluir a página “${page.name}” e suas seções?`)) return;
+    try {
+      await deletePage(page.id);
+      if (selectedId === page.id) setSelectedId("");
+      reload();
+    } catch (reason) {
+      window.alert(messageOf(reason));
+    }
+  }
+
+  return (
+    <>
+      <AdminPageHeader title="Páginas e seções" description="Edite páginas, metadados e o conteúdo estruturado de cada seção.">
+        <button className="button" type="button" onClick={() => setEditing("new")}>Nova página</button>
+      </AdminPageHeader>
+      {error && <AdminNotice error={error} />}
+      <div className="admin-panel-card">
+        {loading && <p>Carregando páginas...</p>}
+        <div className="admin-table-wrap"><table className="admin-table">
+          <thead><tr><th>Página</th><th>Endereço</th><th>Status</th><th>Ações</th></tr></thead>
+          <tbody>{pages?.map((page) => (
+            <tr key={page.id}>
+              <td>{page.name}<small>{page.title}</small></td>
+              <td>/{page.slug}</td>
+              <td><span className={page.is_published ? "status-pill published" : "status-pill"}>{page.is_published ? "Publicada" : "Rascunho"}</span></td>
+              <td className="admin-row-actions">
+                <button type="button" onClick={() => { setSelectedId(page.id); setEditing(page); }}>Editar</button>
+                <button type="button" onClick={() => { setSelectedId(page.id); setEditing(null); }}>Seções</button>
+                <button type="button" className="danger-action" onClick={() => void removePage(page)}>Excluir</button>
+              </td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      </div>
+      {editing && <PageEditor page={editing === "new" ? null : editing} onCancel={() => setEditing(null)} onSaved={(id) => { setEditing(null); setSelectedId(id); reload(); }} />}
+      {!editing && activePage && (
+        <SectionEditor key={activePage.id} page={activePage} />
+      )}
+    </>
+  );
+}
+
+function PageEditor({ page, onCancel, onSaved }: { page: PageRecord | null; onCancel: () => void; onSaved: (id: string) => void }) {
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    const formData = new FormData(event.currentTarget);
+    const slug = slugify(String(formData.get("slug") ?? ""));
+    if (!slug) {
+      setError("Informe um endereço válido para a página.");
+      return;
+    }
+    const values = {
+      slug,
+      name: String(formData.get("name") ?? "").trim(),
+      title: String(formData.get("title") ?? "").trim(),
+      seo_description: String(formData.get("seo_description") ?? "").trim(),
+      is_published: formData.get("is_published") === "on",
+      sort_order: Number(formData.get("sort_order") ?? 0),
+    };
+    if (
+      (reservedPageSlugs.includes(slug) && (!page || page.slug !== slug)) ||
+      (page && reservedPageSlugs.includes(page.slug) && page.slug !== slug)
+    ) {
+      setError("Este endereço é reservado para uma página do sistema.");
+      return;
+    }
+    if (page && reservedPageSlugs.includes(page.slug) && formData.get("is_published") !== "on") {
+      setError("Páginas estruturais precisam permanecer publicadas.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const id = await savePage(values, page?.id);
+      onSaved(id);
+    } catch (reason) {
+      setError(messageOf(reason));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="admin-panel-card">
+      <h2>{page ? "Editar página" : "Criar página"}</h2>
+      <form className="admin-form-grid" onSubmit={(event) => void handleSubmit(event)}>
+        <label>Nome interno<input name="name" defaultValue={page?.name ?? ""} required maxLength={100} /></label>
+        <label>Endereço (slug)<input name="slug" defaultValue={page?.slug ?? ""} placeholder="exemplo-de-pagina" required maxLength={80} /></label>
+        <label className="admin-span-two">Título da página<input name="title" defaultValue={page?.title ?? ""} required maxLength={160} /></label>
+        <label className="admin-span-two">Descrição para buscadores<textarea name="seo_description" defaultValue={page?.seo_description ?? ""} maxLength={320} rows={2} /></label>
+        <label>Ordem<input name="sort_order" type="number" defaultValue={page?.sort_order ?? 0} /></label>
+        <label className="admin-checkbox"><input name="is_published" type="checkbox" defaultChecked={page?.is_published ?? false} /> Publicar página</label>
+        {error && <div className="admin-span-two"><AdminNotice error={error} /></div>}
+        <div className="admin-form-actions admin-span-two">
+          <button className="button" disabled={saving}>{saving ? "Salvando..." : "Salvar página"}</button>
+          <button className="admin-secondary-button" type="button" onClick={onCancel}>Cancelar</button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function SectionEditor({ page }: { page: PageRecord }) {
+  const { data: sections, loading, error, reload } = useAsyncData(
+    () => listAdminSections(page.id),
+    [page.id],
+  );
+  const [editing, setEditing] = useState<PageSectionRecord | "new" | null>(null);
+
+  async function removeSection(section: PageSectionRecord) {
+    if (!window.confirm(`Excluir a seção “${section.section_key}”?`)) return;
+    try {
+      await deletePageSection(section.id);
+      reload();
+    } catch (reason) {
+      window.alert(messageOf(reason));
+    }
+  }
+
+  return (
+    <section className="admin-panel-card">
+      <div className="admin-section-heading">
+        <div><h2>Seções de “{page.name}”</h2><p>O conteúdo é armazenado como JSON e exibido como texto, sem executar código.</p></div>
+        <button className="admin-secondary-button" type="button" onClick={() => setEditing("new")}>Adicionar seção</button>
+      </div>
+      {error && <AdminNotice error={error} />}
+      {loading && <p>Carregando seções...</p>}
+      <div className="admin-section-list">
+        {sections?.map((section) => (
+          <article className="admin-section-item" key={section.id}>
+            <div><strong>{section.section_key}</strong><span>{section.component_type} · {section.is_visible ? "Visível" : "Oculta"}</span></div>
+            <div className="admin-row-actions">
+              <button type="button" onClick={() => setEditing(section)}>Editar</button>
+              <button type="button" className="danger-action" onClick={() => void removeSection(section)}>Excluir</button>
+            </div>
+          </article>
+        ))}
+        {!loading && sections?.length === 0 && <p className="admin-muted">Esta página ainda não tem seções.</p>}
+      </div>
+      {editing && <SectionForm page={page} section={editing === "new" ? null : editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
+    </section>
+  );
+}
+
+function SectionForm({ page, section, onCancel, onSaved }: { page: PageRecord; section: PageSectionRecord | null; onCancel: () => void; onSaved: () => void }) {
+  const [content, setContent] = useState(() => JSON.stringify(section?.content ?? { title: "", body: "" }, null, 2));
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const imageUrl = getSectionImageUrl(content);
+
+  function updateSectionImage(url: string) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      parsed = {};
+    }
+    const updated: Record<string, Json> = {
+      ...(jsonObject(parsed) ? parsed : {}),
+      image_url: url,
+    };
+    setContent(JSON.stringify(updated, null, 2));
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    const formData = new FormData(event.currentTarget);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      setError("O conteúdo precisa ser um JSON válido.");
+      return;
+    }
+    if (!jsonObject(parsed)) {
+      setError("O conteúdo deve ser um objeto JSON.");
+      return;
+    }
+    const key = slugify(String(formData.get("section_key") ?? ""));
+    if (!key) {
+      setError("Informe uma chave de seção válida.");
+      return;
+    }
+    const type = String(formData.get("component_type") ?? "text") as PageSectionRecord["component_type"];
+    setSaving(true);
+    try {
+      await savePageSection({
+        page_id: page.id,
+        section_key: key,
+        component_type: type,
+        content: parsed,
+        sort_order: Number(formData.get("sort_order") ?? 0),
+        is_visible: formData.get("is_visible") === "on",
+      }, section?.id);
+      onSaved();
+    } catch (reason) {
+      setError(messageOf(reason));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form className="admin-form-grid admin-inline-editor" onSubmit={(event) => void handleSubmit(event)}>
+      <label>Chave<input name="section_key" defaultValue={section?.section_key ?? ""} required /></label>
+      <label>Tipo de seção<select name="component_type" defaultValue={section?.component_type ?? "text"}>
+        <option value="hero">Hero</option><option value="text">Texto</option><option value="service_grid">Grade de serviços</option><option value="faq">FAQ</option><option value="testimonials">Depoimentos</option><option value="cta">CTA</option>
+      </select></label>
+      <label>Ordem<input name="sort_order" type="number" defaultValue={section?.sort_order ?? 0} /></label>
+      <label className="admin-checkbox"><input name="is_visible" type="checkbox" defaultChecked={section?.is_visible ?? true} /> Visível</label>
+      <div className="admin-span-two"><label>Imagem da seção (opcional)</label><ImageUploader folder="pages" value={imageUrl} onUploaded={updateSectionImage} /></div>
+      <label className="admin-span-two">Conteúdo JSON<textarea value={content} onChange={(event) => setContent(event.target.value)} rows={9} spellCheck={false} /></label>
+      {error && <div className="admin-span-two"><AdminNotice error={error} /></div>}
+      <div className="admin-form-actions admin-span-two"><button className="button" disabled={saving}>{saving ? "Salvando..." : "Salvar seção"}</button><button type="button" className="admin-secondary-button" onClick={onCancel}>Cancelar</button></div>
+    </form>
+  );
+}
+
+function getSectionImageUrl(value: string) {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (jsonObject(parsed) && typeof parsed.image_url === "string") return parsed.image_url;
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+export function ServicesManager() {
+  const { data: services, loading, error, reload } = useAsyncData(listAdminServices, []);
+  const [editing, setEditing] = useState<ServiceRecord | "new" | null>(null);
+  const [imageUrl, setImageUrl] = useState("");
+  const [actionError, setActionError] = useState("");
+
+  function startEdit(service: ServiceRecord | null) {
+    setActionError("");
+    setEditing(service ?? "new");
+    setImageUrl(service?.image_url ?? "");
+  }
+
+  async function remove(service: ServiceRecord) {
+    if (!window.confirm(`Excluir o serviço “${service.name}”?`)) return;
+    try {
+      await deleteService(service.id);
+      reload();
+    } catch (reason) {
+      setActionError(messageOf(reason));
+    }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setActionError("");
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const name = String(data.get("name") ?? "").trim();
+    const priceValue = String(data.get("price") ?? "");
+    const durationValue = String(data.get("duration") ?? "");
+    const service = editing && editing !== "new" ? editing : null;
+    try {
+      await saveService({
+        slug: slugify(String(data.get("slug") || name)),
+        name,
+        short_description: String(data.get("short_description") ?? "").trim(),
+        body: String(data.get("body") ?? "").trim(),
+        image_url: imageUrl || null,
+        price: priceValue ? Number(priceValue) : null,
+        duration_minutes: durationValue ? Number(durationValue) : null,
+        is_published: data.get("is_published") === "on",
+        sort_order: Number(data.get("sort_order") ?? 0),
+      }, service?.id);
+      setEditing(null);
+      reload();
+    } catch (reason) {
+      setActionError(messageOf(reason));
+    }
+  }
+
+  return (
+    <>
+      <AdminPageHeader title="Serviços" description="Cadastre os serviços, valores, duração e imagens exibidos no site.">
+        <button className="button" type="button" onClick={() => startEdit(null)}>Adicionar serviço</button>
+      </AdminPageHeader>
+      {(error || actionError) && <AdminNotice error={actionError || error} />}
+      <div className="admin-panel-card">
+        {loading && <p>Carregando serviços...</p>}
+        <div className="admin-table-wrap"><table className="admin-table">
+          <thead><tr><th>Serviço</th><th>Preço</th><th>Duração</th><th>Status</th><th>Ações</th></tr></thead>
+          <tbody>{services?.map((service) => (
+            <tr key={service.id}>
+              <td>{service.name}<small>/{service.slug}</small></td>
+              <td>{service.price === null ? "—" : `R$ ${service.price.toFixed(2).replace(".", ",")}`}</td>
+              <td>{service.duration_minutes ? `${service.duration_minutes} min` : "—"}</td>
+              <td><span className={service.is_published ? "status-pill published" : "status-pill"}>{service.is_published ? "Publicado" : "Rascunho"}</span></td>
+              <td className="admin-row-actions"><button type="button" onClick={() => startEdit(service)}>Editar</button><button type="button" className="danger-action" onClick={() => void remove(service)}>Excluir</button></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+        {!loading && services?.length === 0 && <p className="admin-muted">Nenhum serviço cadastrado.</p>}
+      </div>
+      {editing && (
+        <section className="admin-panel-card">
+          <h2>{editing === "new" ? "Novo serviço" : `Editar ${editing.name}`}</h2>
+          <form className="admin-form-grid" onSubmit={(event) => void handleSubmit(event)}>
+            <label>Nome<input name="name" defaultValue={editing === "new" ? "" : editing.name} required maxLength={100} /></label>
+            <label>Slug<input name="slug" defaultValue={editing === "new" ? "" : editing.slug} placeholder="gerado pelo nome" maxLength={100} /></label>
+            <label className="admin-span-two">Descrição curta<textarea name="short_description" defaultValue={editing === "new" ? "" : editing.short_description} rows={2} required maxLength={300} /></label>
+            <label className="admin-span-two">Descrição completa<textarea name="body" defaultValue={editing === "new" ? "" : editing.body} rows={4} maxLength={4000} /></label>
+            <label>Preço (R$)<input name="price" type="number" min="0" step="0.01" defaultValue={editing === "new" ? "" : editing.price ?? ""} /></label>
+            <label>Duração (min)<input name="duration" type="number" min="1" step="1" defaultValue={editing === "new" ? "" : editing.duration_minutes ?? ""} /></label>
+            <label>Ordem<input name="sort_order" type="number" defaultValue={editing === "new" ? (services?.length ?? 0) : editing.sort_order} /></label>
+            <label className="admin-checkbox"><input name="is_published" type="checkbox" defaultChecked={editing === "new" ? false : editing.is_published} /> Publicar serviço</label>
+            <div className="admin-span-two"><label>Imagem</label><ImageUploader folder="services" value={imageUrl} onUploaded={setImageUrl} /></div>
+            {actionError && <div className="admin-span-two"><AdminNotice error={actionError} /></div>}
+            <div className="admin-form-actions admin-span-two"><button className="button">Salvar serviço</button><button type="button" className="admin-secondary-button" onClick={() => setEditing(null)}>Cancelar</button></div>
+          </form>
+        </section>
+      )}
+    </>
+  );
+}
+
+export function FaqManager() {
+  const { data: faqs, loading, error, reload } = useAsyncData(listAdminFaqs, []);
+  const [editing, setEditing] = useState<FaqRecord | "new" | null>(null);
+  const [actionError, setActionError] = useState("");
+
+  async function remove(faq: FaqRecord) {
+    if (!window.confirm("Excluir esta pergunta?")) return;
+    try { await deleteFaq(faq.id); reload(); } catch (reason) { setActionError(messageOf(reason)); }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const faq = editing && editing !== "new" ? editing : null;
+    try {
+      await saveFaq({
+        question: String(data.get("question") ?? "").trim(),
+        answer: String(data.get("answer") ?? "").trim(),
+        category: String(data.get("category") ?? "Geral").trim(),
+        sort_order: Number(data.get("sort_order") ?? 0),
+        is_published: data.get("is_published") === "on",
+      }, faq?.id);
+      setEditing(null); setActionError(""); reload();
+    } catch (reason) { setActionError(messageOf(reason)); }
+  }
+
+  return (
+    <>
+      <AdminPageHeader title="Perguntas frequentes" description="Mantenha respostas úteis e atualizadas para seus clientes.">
+        <button className="button" type="button" onClick={() => setEditing("new")}>Adicionar pergunta</button>
+      </AdminPageHeader>
+      {(error || actionError) && <AdminNotice error={actionError || error} />}
+      <div className="admin-panel-card admin-record-list">{loading && <p>Carregando...</p>}
+        {faqs?.map((faq) => <article key={faq.id}><div><strong>{faq.question}</strong><p>{faq.answer}</p><small>{faq.category} · {faq.is_published ? "Publicada" : "Rascunho"}</small></div><div className="admin-row-actions"><button type="button" onClick={() => { setActionError(""); setEditing(faq); }}>Editar</button><button type="button" className="danger-action" onClick={() => void remove(faq)}>Excluir</button></div></article>)}
+      </div>
+      {editing && <section className="admin-panel-card"><h2>{editing === "new" ? "Adicionar pergunta" : "Editar pergunta"}</h2>
+        <form className="admin-form-grid" onSubmit={(event) => void handleSubmit(event)}>
+          <label className="admin-span-two">Pergunta<input name="question" defaultValue={editing === "new" ? "" : editing.question} required maxLength={500} /></label>
+          <label className="admin-span-two">Resposta<textarea name="answer" defaultValue={editing === "new" ? "" : editing.answer} rows={5} required maxLength={4000} /></label>
+          <label>Categoria<input name="category" defaultValue={editing === "new" ? "Geral" : editing.category} required maxLength={100} /></label>
+          <label>Ordem<input name="sort_order" type="number" defaultValue={editing === "new" ? (faqs?.length ?? 0) : editing.sort_order} /></label>
+          <label className="admin-checkbox"><input name="is_published" type="checkbox" defaultChecked={editing === "new" ? false : editing.is_published} /> Publicar</label>
+          {actionError && <div className="admin-span-two"><AdminNotice error={actionError} /></div>}
+          <div className="admin-form-actions admin-span-two"><button className="button">Salvar pergunta</button><button type="button" className="admin-secondary-button" onClick={() => setEditing(null)}>Cancelar</button></div>
+        </form>
+      </section>}
+    </>
+  );
+}
+
+export function TestimonialsManager() {
+  const { data: testimonials, loading, error, reload } = useAsyncData(listAdminTestimonials, []);
+  const [editing, setEditing] = useState<TestimonialRecord | "new" | null>(null);
+  const [imageUrl, setImageUrl] = useState("");
+  const [actionError, setActionError] = useState("");
+
+  async function remove(item: TestimonialRecord) {
+    if (!window.confirm(`Excluir o depoimento de ${item.client_name}?`)) return;
+    try { await deleteTestimonial(item.id); reload(); } catch (reason) { setActionError(messageOf(reason)); }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const current = editing && editing !== "new" ? editing : null;
+    try {
+      await saveTestimonial({
+        client_name: String(data.get("client_name") ?? "").trim(),
+        quote: String(data.get("quote") ?? "").trim(),
+        rating: Number(data.get("rating") ?? 5),
+        image_url: imageUrl || null,
+        is_published: data.get("is_published") === "on",
+        sort_order: Number(data.get("sort_order") ?? 0),
+      }, current?.id);
+      setEditing(null); setActionError(""); reload();
+    } catch (reason) { setActionError(messageOf(reason)); }
+  }
+
+  return (
+    <>
+      <AdminPageHeader title="Depoimentos" description="Publique apenas avaliações reais com autorização dos clientes.">
+        <button className="button" type="button" onClick={() => { setEditing("new"); setImageUrl(""); }}>Adicionar depoimento</button>
+      </AdminPageHeader>
+      {(error || actionError) && <AdminNotice error={actionError || error} />}
+      <div className="admin-panel-card admin-record-list">{loading && <p>Carregando...</p>}
+        {testimonials?.map((item) => <article key={item.id}><div><strong>{item.client_name} · {"★".repeat(item.rating)}</strong><p>{item.quote}</p><small>{item.is_published ? "Publicado" : "Rascunho"}</small></div><div className="admin-row-actions"><button type="button" onClick={() => { setEditing(item); setImageUrl(item.image_url ?? ""); }}>Editar</button><button type="button" className="danger-action" onClick={() => void remove(item)}>Excluir</button></div></article>)}
+        {!loading && testimonials?.length === 0 && <p className="admin-muted">Nenhum depoimento cadastrado.</p>}
+      </div>
+      {editing && <section className="admin-panel-card"><h2>{editing === "new" ? "Novo depoimento" : "Editar depoimento"}</h2>
+        <form className="admin-form-grid" onSubmit={(event) => void handleSubmit(event)}>
+          <label>Nome do cliente<input name="client_name" defaultValue={editing === "new" ? "" : editing.client_name} required maxLength={100} /></label>
+          <label>Avaliação<select name="rating" defaultValue={editing === "new" ? 5 : editing.rating}>{[5, 4, 3, 2, 1].map((rating) => <option value={rating} key={rating}>{rating} estrelas</option>)}</select></label>
+          <label className="admin-span-two">Depoimento<textarea name="quote" defaultValue={editing === "new" ? "" : editing.quote} rows={4} required maxLength={1500} /></label>
+          <label>Ordem<input name="sort_order" type="number" defaultValue={editing === "new" ? (testimonials?.length ?? 0) : editing.sort_order} /></label>
+          <label className="admin-checkbox"><input name="is_published" type="checkbox" defaultChecked={editing === "new" ? false : editing.is_published} /> Publicar</label>
+          <div className="admin-span-two"><label>Foto (opcional)</label><ImageUploader folder="testimonials" value={imageUrl} onUploaded={setImageUrl} /></div>
+          {actionError && <div className="admin-span-two"><AdminNotice error={actionError} /></div>}
+          <div className="admin-form-actions admin-span-two"><button className="button">Salvar depoimento</button><button type="button" className="admin-secondary-button" onClick={() => setEditing(null)}>Cancelar</button></div>
+        </form>
+      </section>}
+    </>
+  );
+}
+
+export function MessagesManager() {
+  const { data: bookings, loading: bookingsLoading, error: bookingsError, reload: reloadBookings } =
+    useAsyncData(listBookings, []);
+  const [actionError, setActionError] = useState("");
+
+  async function changeBookingStatus(booking: BookingRecord, status: BookingStatus) {
+    try {
+      await updateBookingStatus(booking.id, status);
+      reloadBookings();
+    } catch (reason) {
+      setActionError(messageOf(reason));
+    }
+  }
+
+  async function removeBooking(booking: BookingRecord) {
+    if (!window.confirm(`Excluir o agendamento de ${booking.name}?`)) return;
+    try {
+      await deleteBooking(booking.id);
+      reloadBookings();
+    } catch (reason) {
+      setActionError(messageOf(reason));
+    }
+  }
+
+  return (
+    <>
+      <AdminPageHeader title="Agendamentos" description="Acompanhe os horários reservados pelos clientes." descriptionClassName="booking-page-description" />
+      {bookingsError || actionError
+        ? <AdminNotice error={actionError || bookingsError || ""} />
+        : null}
+        <div className="admin-panel-card admin-table-wrap">
+          {bookingsLoading && <p>Carregando horários reservados...</p>}
+          <table className="admin-table booking-admin-table">
+            <thead><tr><th>Cliente</th><th>Telefone</th><th>Serviço</th><th>Observações</th><th>Data</th><th>Hora</th><th>Status</th><th>Ações</th></tr></thead>
+            <tbody>{bookings?.map((booking) => {
+              const date = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short" }).format(new Date(booking.starts_at));
+              const time = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(booking.starts_at));
+              return <tr key={booking.id}>
+                <td>{booking.name}</td>
+                <td>{booking.phone}</td><td>{booking.service_name}</td>
+                <td className="booking-note">{booking.note || "-"}</td>
+                <td>{date}</td><td>{time}</td>
+                <td>
+                  <select
+                    className={`booking-status-select booking-status-${booking.status}`}
+                    aria-label={`Status do agendamento de ${booking.name}`}
+                    value={booking.status}
+                    onChange={(event) => void changeBookingStatus(booking, event.target.value as BookingStatus)}
+                  >
+                    <option value="pending">Pendente</option>
+                    <option value="confirmed">Confirmado</option>
+                    <option value="cancelled">Cancelado</option>
+                  </select>
+                </td>
+                <td className="booking-admin-actions">
+                  <button type="button" className="danger-action" onClick={() => void removeBooking(booking)}>Delete</button>
+                </td>
+              </tr>;
+            })}</tbody>
+          </table>
+          {!bookingsLoading && bookings?.length === 0 && <p className="admin-muted">Nenhum horário reservado.</p>}
+        </div>
+    </>
+  );
+}
+
+export function SettingsManager() {
+  const { settings, refresh, loading, error: settingsError } = useSiteSettings();
+  const [form, setForm] = useState(settings);
+  const [imageUrl, setImageUrl] = useState(settings.logo_url ?? "");
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setForm(settings);
+    setImageUrl(settings.logo_url ?? "");
+  }, [settings]);
+
+  function update<K extends keyof SiteSettings>(key: K, value: SiteSettings[K]) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+    setSaving(true);
+    try {
+      const instagramUrl = form.instagram_url?.trim() || null;
+      if (instagramUrl) {
+        const parsedInstagramUrl = new URL(instagramUrl);
+        if (parsedInstagramUrl.protocol !== "https:") {
+          throw new Error("O endereço do Instagram precisa usar HTTPS.");
+        }
+      }
+      await updateSiteSettings({
+        business_name: form.business_name.trim(),
+        logo_url: imageUrl || null,
+        primary_color: form.primary_color,
+        secondary_color: form.secondary_color,
+        background_color: form.background_color,
+        text_color: form.text_color,
+        heading_font: form.heading_font,
+        body_font: form.body_font,
+        contact_email: form.contact_email?.trim() || null,
+        contact_phone: form.contact_phone?.trim() || null,
+        whatsapp_number: form.whatsapp_number?.trim() || null,
+        address: form.address?.trim() || null,
+        instagram_url: instagramUrl,
+      });
+      await refresh();
+      setSuccess("Configurações atualizadas.");
+    } catch (reason) {
+      setError(messageOf(reason));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <AdminPageHeader title="Configurações do site" description="Atualize identidade, contatos e aparência global." />
+      <section className="admin-panel-card">
+        {loading && <p>Carregando configurações...</p>}
+        <form className="admin-form-grid" onSubmit={(event) => void handleSubmit(event)}>
+          <label className="admin-span-two">Nome da empresa<input value={form.business_name} onChange={(event) => update("business_name", event.target.value)} required maxLength={120} /></label>
+          <div className="admin-span-two"><label>Logotipo</label><ImageUploader folder="settings" value={imageUrl} onUploaded={setImageUrl} /></div>
+          <label>E-mail de contato<input type="email" value={form.contact_email ?? ""} onChange={(event) => update("contact_email", event.target.value)} maxLength={254} /></label>
+          <label>Telefone<input type="tel" value={form.contact_phone ?? ""} onChange={(event) => update("contact_phone", event.target.value)} maxLength={40} /></label>
+          <label>WhatsApp com DDI<input type="tel" value={form.whatsapp_number ?? ""} onChange={(event) => update("whatsapp_number", event.target.value)} placeholder="5511999999999" maxLength={20} /></label>
+          <label>Instagram (URL)<input type="url" value={form.instagram_url ?? ""} onChange={(event) => update("instagram_url", event.target.value)} placeholder="https://instagram.com/..." maxLength={300} /></label>
+          <label className="admin-span-two">Endereço<input value={form.address ?? ""} onChange={(event) => update("address", event.target.value)} maxLength={300} /></label>
+          <div className="admin-color-fields admin-span-two">
+            <ColorField label="Cor primária" value={form.primary_color} onChange={(value) => update("primary_color", value)} />
+            <ColorField label="Cor secundária" value={form.secondary_color} onChange={(value) => update("secondary_color", value)} />
+            <ColorField label="Fundo" value={form.background_color} onChange={(value) => update("background_color", value)} />
+            <ColorField label="Texto" value={form.text_color} onChange={(value) => update("text_color", value)} />
+          </div>
+          <label>Fonte de títulos<select value={form.heading_font} onChange={(event) => update("heading_font", event.target.value)}><FontOptions /></select></label>
+          <label>Fonte de corpo<select value={form.body_font} onChange={(event) => update("body_font", event.target.value)}><FontOptions /></select></label>
+          {(error || settingsError || success) && <div className="admin-span-two"><AdminNotice error={error || settingsError || undefined} success={success} /></div>}
+          <div className="admin-form-actions admin-span-two"><button className="button" disabled={saving}>{saving ? "Salvando..." : "Salvar configurações"}</button></div>
+        </form>
+      </section>
+    </>
+  );
+}
+
+function FontOptions() {
+  return <><option>Oswald</option><option>Manrope</option><option>Inter</option><option>Arial</option></>;
+}
+
+function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return <label className="admin-color-field">{label}<span><input type="color" value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#000000"} onChange={(event) => onChange(event.target.value)} /><input value={value} onChange={(event) => onChange(event.target.value)} pattern="^#[0-9A-Fa-f]{6}$" required /></span></label>;
+}
+
+type MediaEntry = { path: string; url: string; name: string };
+
+async function loadMedia(): Promise<MediaEntry[]> {
+  const storage = requireSupabase().storage.from("site-media");
+  const folders = ["media", "settings", "pages", "services", "testimonials"];
+  const results = await Promise.all(folders.map(async (folder) => {
+    const { data, error } = await storage.list(folder, { limit: 100, sortBy: { column: "created_at", order: "desc" } });
+    if (error) throw error;
+    return (data ?? [])
+      .filter((file) => Boolean(file.id))
+      .map((file) => {
+        const path = `${folder}/${file.name}`;
+        return { path, name: file.name, url: storage.getPublicUrl(path).data.publicUrl };
+      });
+  }));
+  return results.flat();
+}
+
+export function MediaLibrary() {
+  const { data: media, loading, error, reload } = useAsyncData(loadMedia, []);
+  const [uploadUrl, setUploadUrl] = useState("");
+  const [actionError, setActionError] = useState("");
+
+  async function remove(item: MediaEntry) {
+    if (!window.confirm(`Excluir a imagem “${item.name}”?`)) return;
+    try {
+      const { error: removeError } = await requireSupabase().storage.from("site-media").remove([item.path]);
+      if (removeError) throw removeError;
+      reload();
+    } catch (reason) {
+      setActionError(messageOf(reason));
+    }
+  }
+
+  return (
+    <>
+      <AdminPageHeader title="Biblioteca de imagens" description="Envie, visualize e remova imagens públicas usadas pelo site." />
+      {(error || actionError) && <AdminNotice error={actionError || error} />}
+      <section className="admin-panel-card">
+        <h2>Enviar imagem</h2>
+        <p className="admin-muted">JPG, PNG ou WebP · máximo 8 MB. A imagem fica disponível publicamente.</p>
+        <ImageUploader folder="media" value={uploadUrl} onUploaded={(url) => { setUploadUrl(url); reload(); }} />
+      </section>
+      <section className="admin-panel-card">
+        <h2>Arquivos enviados</h2>
+        {loading && <p>Carregando biblioteca...</p>}
+        {!loading && media?.length === 0 && <p className="admin-muted">Nenhuma imagem encontrada.</p>}
+        <div className="admin-media-grid">{media?.map((item) => (
+          <article className="admin-media-item" key={item.path}>
+            <img src={item.url} alt={item.name} loading="lazy" />
+            <div><span title={item.path}>{item.name}</span><button type="button" className="danger-action" onClick={() => void remove(item)}>Excluir</button></div>
+          </article>
+        ))}</div>
+      </section>
+    </>
+  );
+}
+
