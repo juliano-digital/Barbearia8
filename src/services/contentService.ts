@@ -62,7 +62,7 @@ const fallbackFaqs: FaqRecord[] = [
   {
     id: "local-faq-booking",
     question: "Como faço para marcar um horário?",
-    answer: "Na página de contato, escolha o serviço, a data e um horário disponível. A reserva fica pendente até a confirmação da barbearia.",
+    answer: "Na página de agendamento, escolha o serviço, a data e um horário disponível. A reserva fica pendente até a confirmação da barbearia.",
     category: "Agendamento",
     sort_order: 0,
     is_published: true,
@@ -82,7 +82,7 @@ const fallbackFaqs: FaqRecord[] = [
   {
     id: "local-faq-combo",
     question: "Posso agendar cabelo e barba juntos?",
-    answer: "Sim. Escolha o combo completo na página de contato e reserve um horário de 60 minutos.",
+    answer: "Sim. Escolha o combo completo na página de agendamento e reserve um horário de 60 minutos.",
     category: "Serviços",
     sort_order: 2,
     is_published: true,

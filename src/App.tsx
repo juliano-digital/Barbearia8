@@ -7,7 +7,9 @@ import {
   CmsPage,
   ContactPage,
   FaqPage,
+  MyBookingsPage,
   NotFoundPage,
+  ShopPage,
   ServiceDetailPage,
   ServicesPage,
 } from "./pages/PublicPages";
@@ -35,8 +37,10 @@ export default function App() {
             <Route path="sobre" element={<AboutPage />} />
             <Route path="servicos" element={<ServicesPage />} />
             <Route path="servicos/:slug" element={<ServiceDetailPage />} />
+            <Route path="loja" element={<ShopPage />} />
             <Route path="faq" element={<FaqPage />} />
             <Route path="agendamento" element={<ContactPage />} />
+            <Route path="meushorarios" element={<MyBookingsPage />} />
             <Route path="contato" element={<Navigate to="/agendamento" replace />} />
             <Route path="pagina/:slug" element={<CmsPage />} />
             <Route path=":slug" element={<CmsPage />} />

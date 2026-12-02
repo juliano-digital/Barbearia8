@@ -3,7 +3,7 @@ insert into public.site_settings (
   text_color, heading_font, body_font
 )
 values (
-  'global', 'Fio Bruto Barbearia', '#00e6a0', '#b8f52a',
+  'global', 'BARBEARIA', '#00e6a0', '#b8f52a',
   '#080a09', '#f2f4f1', 'Oswald', 'Manrope'
 )
 on conflict (id) do nothing;

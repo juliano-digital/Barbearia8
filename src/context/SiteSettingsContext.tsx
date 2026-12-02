@@ -12,7 +12,7 @@ import type { SiteSettings } from "../types/database";
 
 const defaults: SiteSettings = {
   id: "global",
-  business_name: "Fio Bruto Barbearia",
+  business_name: "BARBEARIA",
   logo_url: null,
   primary_color: "#00e6a0",
   secondary_color: "#b8f52a",

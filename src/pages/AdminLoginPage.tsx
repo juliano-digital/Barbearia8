@@ -65,7 +65,6 @@ export default function AdminLoginPage() {
     <main className="admin-login-page">
       <form className="admin-login-card" onSubmit={handleSubmit}>
         <Link to="/" className="admin-login-brand"><Scissors size={19} /> FIO BRUTO</Link>
-        <p className="eyebrow"><span /> ÁREA ADMINISTRATIVA</p>
         <h1>Entrar no painel</h1>
         <label htmlFor="admin-email">E-mail</label>
         <input id="admin-email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />

@@ -43,7 +43,7 @@ grant execute on function public.is_site_owner() to authenticated;
 
 create table if not exists public.site_settings (
   id text primary key default 'global' check (id = 'global'),
-  business_name text not null default 'Fio Bruto Barbearia',
+  business_name text not null default 'BARBEARIA',
   logo_url text,
   primary_color text not null default '#00e6a0'
     check (primary_color ~ '^#[0-9A-Fa-f]{6}$'),
