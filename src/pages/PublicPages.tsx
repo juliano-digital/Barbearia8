@@ -2,8 +2,10 @@ import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } f
 import { Link, useParams } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock3, MapPin, PackageOpen, Scissors } from "lucide-react";
 import { PageMeta } from "../components/PageMeta";
+import FlexCarousel from "../components/flex-carousel/FlexCarousel";
 import HoloMosaic from "../components/holo-mosaic/HoloMosaic";
 import LightRays from "../components/light-rays/LightRays";
+import LightTunnel from "../components/light-tunnel/LightTunnel";
 import { useSiteSettings } from "../context/SiteSettingsContext";
 import { trackEvent } from "../lib/analytics";
 import { isSupabaseConfigured } from "../lib/supabase";
@@ -245,52 +247,123 @@ export function FaqPage() {
   return (
     <>
       <PageMeta title={page?.title ?? "Perguntas frequentes"} description={page?.seo_description ?? "Respostas para as dúvidas sobre serviços e agendamento."} />
-      <PageBanner eyebrow="DÚVIDAS" title={<>O que você <em>precisa saber.</em></>} body="Encontre respostas para as perguntas mais comuns ou envie sua dúvida diretamente para a barbearia." />
-      <section className="section inner-content-section">
-        <div className="shell faq-page-grid">
-          <div className="faq-list inner-faq-list">
-            {faqs?.map((faq, index) => <FaqItem faq={faq} key={faq.id} open={index === 0} />)}
-            {loading && <p>Carregando dúvidas...</p>}
-            {!loading && faqs?.length === 0 && <p className="empty-state">Nenhuma pergunta publicada ainda.</p>}
-            {error && <LoadError message={error} />}
-          </div>
-          <form className="booking-form faq-question-form" onSubmit={handleQuestionSubmit}>
-            <p className="eyebrow"><span /> FALE COM A GENTE</p>
-            <h2>Ficou com alguma dúvida?</h2>
-            <p className="booking-form-intro">Preencha seus dados e escreva sua pergunta. Nossa equipe responderá pelo telefone informado.</p>
-            <label htmlFor="faq-name">Nome</label>
-            <input id="faq-name" name="name" autoComplete="name" placeholder="Seu nome" minLength={2} maxLength={100} required />
-            <label htmlFor="faq-phone">Telefone</label>
-            <input
-              id="faq-phone"
-              name="phone"
-              type="tel"
-              autoComplete="tel"
-              inputMode="numeric"
-              placeholder="(51) 99999-9999"
-              value={phone}
-              onChange={(event) => setPhone(formatPhoneNumber(event.target.value))}
-              pattern={"\\(\\d{2}\\) (?:\\d{4}-\\d{4}|\\d{5}-\\d{4})"}
-              minLength={14}
-              maxLength={15}
-              title="Informe um telefone com DDD, por exemplo (51) 3333-4444 ou (51) 99999-9999"
-              required
-            />
-            <label htmlFor="faq-message">Sua dúvida</label>
-            <textarea id="faq-message" name="message" rows={5} minLength={5} maxLength={4000} placeholder="Escreva sua pergunta aqui..." required />
-            <button className="button form-submit" type="submit" disabled={submitting}>
-              {submitting ? "Enviando..." : "Enviar dúvida"} <ArrowRight size={17} />
-            </button>
-            {success && <p className="form-message form-success" role="status">{success}</p>}
-            {formError && <p className="form-message form-error" role="alert">{formError}</p>}
-          </form>
+      <main className="faq-page">
+        <LightTunnel
+          className="faq-page-background"
+          cableColor="#00e6a0"
+          pulseColor="#b8f52a"
+          tunnelColor="#00e6a0"
+          tunnelOpacity={0.12}
+          cableCount={42}
+          pulseDensity={0.35}
+          speed={0.08}
+          pulseSpeed={1.4}
+          glow={0.85}
+          brightness={0.85}
+          opacity={0.55}
+          mouseInteraction={false}
+          clickSurge={false}
+        />
+        <div className="faq-page-content">
+          <PageBanner eyebrow="DÚVIDAS" title={<>O que você <em>precisa saber.</em></>} body="Encontre respostas para as perguntas mais comuns ou envie sua dúvida diretamente para a barbearia." />
+          <section className="section inner-content-section">
+            <div className="shell faq-page-grid">
+              <div className="faq-list inner-faq-list">
+                {faqs?.map((faq, index) => <FaqItem faq={faq} key={faq.id} open={index === 0} />)}
+                {loading && <p>Carregando dúvidas...</p>}
+                {!loading && faqs?.length === 0 && <p className="empty-state">Nenhuma pergunta publicada ainda.</p>}
+                {error && <LoadError message={error} />}
+              </div>
+              <form className="booking-form faq-question-form" onSubmit={handleQuestionSubmit}>
+                <p className="eyebrow"><span /> FALE COM A GENTE</p>
+                <h2>Ficou com alguma dúvida?</h2>
+                <p className="booking-form-intro">Preencha seus dados e escreva sua pergunta. Nossa equipe responderá pelo telefone informado.</p>
+                <label htmlFor="faq-name">Nome</label>
+                <input id="faq-name" name="name" autoComplete="name" placeholder="Seu nome" minLength={2} maxLength={100} required />
+                <label htmlFor="faq-phone">Telefone</label>
+                <input
+                  id="faq-phone"
+                  name="phone"
+                  type="tel"
+                  autoComplete="tel"
+                  inputMode="numeric"
+                  placeholder="(51) 99999-9999"
+                  value={phone}
+                  onChange={(event) => setPhone(formatPhoneNumber(event.target.value))}
+                  pattern={"\\(\\d{2}\\) (?:\\d{4}-\\d{4}|\\d{5}-\\d{4})"}
+                  minLength={14}
+                  maxLength={15}
+                  title="Informe um telefone com DDD, por exemplo (51) 3333-4444 ou (51) 99999-9999"
+                  required
+                />
+                <label htmlFor="faq-message">Sua dúvida</label>
+                <textarea id="faq-message" name="message" rows={5} minLength={5} maxLength={4000} placeholder="Escreva sua pergunta aqui..." required />
+                <button className="button form-submit" type="submit" disabled={submitting}>
+                  {submitting ? "Enviando..." : "Enviar dúvida"} <ArrowRight size={17} />
+                </button>
+                {success && <p className="form-message form-success" role="status">{success}</p>}
+                {formError && <p className="form-message form-error" role="alert">{formError}</p>}
+              </form>
+            </div>
+          </section>
         </div>
-      </section>
+      </main>
     </>
   );
 }
 
 export function ShopPage() {
+  const featuredProducts = [
+    {
+      name: "Gel Fio Bruto",
+      category: "FINALIZAÇÃO",
+      src: "https://images.unsplash.com/photo-1701976857871-a46363644519?auto=format&fit=crop&w=1200&q=85",
+      alt: "Seleção real de produtos coloridos para estilizar o cabelo",
+    },
+    {
+      name: "Shampoo Fio Bruto",
+      category: "CABELO",
+      src: "https://images.unsplash.com/photo-1747858989102-cca0f4dc4a11?auto=format&fit=crop&w=1200&q=85",
+      alt: "Frasco real de shampoo hidratante",
+    },
+    {
+      name: "Pomada Fio Bruto",
+      category: "ESTILO",
+      src: "https://images.unsplash.com/photo-1775127741095-86ee33b6b385?auto=format&fit=crop&w=1200&q=85",
+      alt: "Pote real de pomada para cabelo",
+    },
+    {
+      name: "Coloração Fio Bruto",
+      category: "COR",
+      src: "https://images.unsplash.com/photo-1610595426075-eed5a3f521ee?auto=format&fit=crop&w=1200&q=85",
+      alt: "Produtos reais de coloração e cuidado capilar",
+    },
+    {
+      name: "Óleo para Barba Fio Bruto",
+      category: "BARBA",
+      src: "https://images.unsplash.com/photo-1673350963997-fc802e774580?auto=format&fit=crop&w=1200&q=85",
+      alt: "Frasco real de óleo para barba",
+    },
+    {
+      name: "Camiseta Fio Bruto",
+      category: "VESTUÁRIO",
+      src: "https://images.unsplash.com/photo-1620799139507-2a76f79a2f4d?auto=format&fit=crop&w=1200&q=85",
+      alt: "Camiseta real em foto de catálogo",
+    },
+    {
+      name: "Kit Cuidado Fio Bruto",
+      category: "KIT COMPLETO",
+      src: "https://images.unsplash.com/photo-1621607505833-616916c46a25?auto=format&fit=crop&w=1200&q=85",
+      alt: "Kit real de produtos e ferramentas para barba",
+    },
+  ];
+  const carouselItems = featuredProducts.map((product) => ({
+    src: product.src,
+    alt: product.alt,
+    title: product.name,
+    subtitle: product.category,
+  }));
+
   return (
     <>
       <PageMeta title="Loja" description="Produtos da Fio Bruto Barbearia." />
@@ -300,6 +373,38 @@ export function ShopPage() {
         body="Acompanhe por aqui os produtos selecionados para completar sua rotina de cuidados."
       />
       <section className="section inner-content-section shop-section">
+        <div className="shell shop-carousel-section">
+          <div className="shop-carousel-heading">
+            <p className="eyebrow"><span /> SELEÇÃO FIO BRUTO</p>
+            <h2>Cuide do seu <em>estilo.</em></h2>
+            <p>Produtos para cabelo, barba e para vestir a identidade da casa.</p>
+          </div>
+          <div className="shop-flex-carousel">
+            <FlexCarousel
+              ariaLabel="Produtos em destaque da Fio Bruto Barbearia"
+              items={carouselItems}
+              preset="arch"
+              intro="rise"
+              cardHeight={0.68}
+              gap={12}
+              squeeze={0.16}
+              radius={14}
+              focusOnClick={false}
+              continuous
+              speed={48}
+              captions
+              showCounter={false}
+              captureWheel={false}
+              lensWidth={0.8}
+              lensHeight={0.8}
+              tilt={0}
+              bend={0.32}
+              reach={0.36}
+              curl="rise"
+              dispersion={0.42}
+            />
+          </div>
+        </div>
         <div className="shell shop-empty-state">
           <div className="shop-empty-icon" aria-hidden="true"><PackageOpen size={28} /></div>
           <p className="eyebrow"><span /> CATÁLOGO</p>
