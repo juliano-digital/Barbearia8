@@ -833,7 +833,7 @@ export function NotFoundPage() {
   return (
     <>
       <PageMeta title="Página não encontrada" description="Esta página não foi encontrada." />
-      <main className="admin-message">
+      <main className="admin-message public-not-found">
         <p className="eyebrow"><span /> 404</p>
         <h1>Essa página não está por aqui.</h1>
         <Link className="button" to="/">Voltar ao início <ArrowRight size={17} /></Link>

@@ -10,6 +10,44 @@
       content="Barba e cabelo sem fórmula. Encontre seu estilo e agende seu horário na Fio Bruto Barbearia."
     />
     <title>Fio Bruto — Barbearia Autoral</title>
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const themeColor = document.querySelector('meta[name="theme-color"]');
+        const manualThemeKey = "fio-bruto-manual-theme";
+
+        function updateTheme() {
+          const now = new Date();
+          const hour = now.getHours();
+          const isDaytime = hour >= 7 && hour < 18;
+          const manualTheme = sessionStorage.getItem(manualThemeKey);
+          const theme = manualTheme === "day" || manualTheme === "night"
+            ? manualTheme
+            : isDaytime
+              ? "day"
+              : "night";
+          root.dataset.siteTheme = theme;
+          themeColor?.setAttribute("content", theme === "day" ? "#f5f3eb" : "#080a09");
+          window.dispatchEvent(new Event("site-theme-change"));
+
+          const nextChange = new Date(now);
+          if (hour < 7) {
+            nextChange.setHours(7, 0, 0, 0);
+          } else if (hour < 18) {
+            nextChange.setHours(18, 0, 0, 0);
+          } else {
+            nextChange.setDate(nextChange.getDate() + 1);
+            nextChange.setHours(7, 0, 0, 0);
+          }
+          window.setTimeout(() => {
+            sessionStorage.removeItem(manualThemeKey);
+            updateTheme();
+          }, nextChange.getTime() - now.getTime());
+        }
+
+        updateTheme();
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

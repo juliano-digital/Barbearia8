@@ -11,6 +11,8 @@ import {
   Phone,
   ShoppingBag,
   Scissors,
+  Sun,
+  Moon,
   X,
 } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
@@ -22,8 +24,13 @@ import {
   trackEvent,
 } from "../lib/analytics";
 
+type SiteTheme = "day" | "night";
+
 export function SiteLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [siteTheme, setSiteTheme] = useState<SiteTheme>(() =>
+    document.documentElement.dataset.siteTheme === "day" ? "day" : "night",
+  );
   const [consent, setConsent] = useState<"accepted" | "rejected" | null>(
     readAnalyticsConsent,
   );
@@ -45,6 +52,17 @@ export function SiteLayout() {
     void trackEvent("page_view", location.pathname);
   }, [location.pathname, consent]);
 
+  useEffect(() => {
+    function syncSiteTheme() {
+      setSiteTheme(
+        document.documentElement.dataset.siteTheme === "day" ? "day" : "night",
+      );
+    }
+
+    window.addEventListener("site-theme-change", syncSiteTheme);
+    return () => window.removeEventListener("site-theme-change", syncSiteTheme);
+  }, []);
+
   function handleClick(event: MouseEvent<HTMLElement>) {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -62,6 +80,16 @@ export function SiteLayout() {
     setConsent(value);
   }
 
+  function toggleSiteTheme() {
+    const nextTheme = siteTheme === "day" ? "night" : "day";
+    sessionStorage.setItem("fio-bruto-manual-theme", nextTheme);
+    document.documentElement.dataset.siteTheme = nextTheme;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", nextTheme === "day" ? "#f5f3eb" : "#080a09");
+    setSiteTheme(nextTheme);
+  }
+
   return (
     <div className="public-shell" onClick={handleClick}>
       <header className="site-header">
@@ -76,6 +104,11 @@ export function SiteLayout() {
             <NavLink to="/loja">Loja</NavLink>
             <NavLink to="/faq">Dúvidas</NavLink>
             <NavLink to="/meushorarios">Meus horários</NavLink>
+            <ThemeToggle
+              theme={siteTheme}
+              onToggle={toggleSiteTheme}
+              className="header-theme-toggle"
+            />
             <NavLink to="/agendamento" className="button button-small nav-booking" data-analytics="booking">
               Agendamento <ArrowUpRight size={15} />
             </NavLink>
@@ -197,6 +230,11 @@ export function SiteLayout() {
           <Clock3 size={20} aria-hidden="true" />
           <span>Horários</span>
         </NavLink>
+        <ThemeToggle
+          theme={siteTheme}
+          onToggle={toggleSiteTheme}
+          className="mobile-bottom-nav-theme"
+        />
       </nav>
 
       {consent === null && (
@@ -222,6 +260,33 @@ function safeHttpsUrl(value: string | null) {
   } catch {
     return null;
   }
+}
+
+function ThemeToggle({
+  theme,
+  onToggle,
+  className,
+}: {
+  theme: SiteTheme;
+  onToggle: () => void;
+  className: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={className}
+      aria-label={theme === "day"
+        ? "Tema claro ativo. Ativar tema escuro"
+        : "Tema escuro ativo. Ativar tema claro"}
+      aria-pressed={theme === "day"}
+      onClick={onToggle}
+    >
+      {theme === "day"
+        ? <Moon size={20} aria-hidden="true" />
+        : <Sun size={20} aria-hidden="true" />}
+      <span className="theme-toggle-label">Tema</span>
+    </button>
+  );
 }
 
 function BrandLink() {

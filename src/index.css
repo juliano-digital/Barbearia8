@@ -46,6 +46,8 @@ img { display: block; max-width: 100%; }
 .shell { width: min(100% - 48px, 1180px); margin-inline: auto; }
 .section { padding-block: 104px; }
 .site-header { position: absolute; z-index: 20; inset: 0 0 auto; border-bottom: 1px solid rgba(255,255,255,.1); background: rgba(8,10,9,.55); backdrop-filter: blur(14px); }
+.header-theme-toggle { display: inline-flex; width: 36px; height: 36px; flex: 0 0 auto; align-items: center; justify-content: center; padding: 0; border: 1px solid rgba(255,255,255,.2); border-radius: 50%; background: transparent; color: var(--color-paper); cursor: pointer; transition: color .2s ease, border-color .2s ease, background-color .2s ease; }
+.header-theme-toggle:hover { border-color: var(--color-neon); background: rgba(0,230,160,.08); color: var(--color-neon); }
 .brand-mark { display: inline-flex; align-items: center; gap: 11px; font: 600 18px/1 var(--font-display); letter-spacing: .04em; }
 .brand-mark small { display: block; margin-top: 5px; color: var(--muted); font: 600 8px/1 var(--font-body); letter-spacing: .19em; }
 .brand-icon { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid rgba(184,245,42,.55); color: var(--color-acid); }
@@ -388,6 +390,29 @@ img { display: block; max-width: 100%; }
     transition: color .15s ease, transform .15s ease;
     -webkit-tap-highlight-color: transparent;
   }
+  .mobile-bottom-nav > button {
+    position: relative;
+    display: flex;
+    min-width: 48px;
+    min-height: 64px;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #aeb8b1;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    text-align: center;
+    transition: color .15s ease, transform .15s ease;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mobile-bottom-nav > button:active { transform: scale(.95); }
   .mobile-bottom-nav > a::before {
     position: absolute;
     top: 4px;
@@ -419,7 +444,7 @@ img { display: block; max-width: 100%; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
-  .service-card, .service-image, .button, .service-link svg, .mobile-bottom-nav > a { transition: none !important; }
+  .service-card, .service-image, .button, .service-link svg, .mobile-bottom-nav > a, .mobile-bottom-nav > button { transition: none !important; }
 }
 
 .site-logo { width: 38px; height: 38px; object-fit: contain; }
@@ -727,4 +752,367 @@ img { display: block; max-width: 100%; }
   .admin-message-actions { width: 100%; justify-content: space-between; }
   .admin-media-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-media-item img { height: 115px; }
+}
+
+html[data-site-theme="day"] {
+  background: #f5f3eb;
+}
+
+html[data-site-theme="day"] .public-not-found {
+  color: #202820;
+}
+
+html[data-site-theme="day"] .public-not-found .eyebrow {
+  color: #08734e;
+}
+
+html[data-site-theme="day"] .public-not-found h1 {
+  color: #202820;
+}
+
+html[data-site-theme="day"] .public-shell {
+  --color-ink: #f5f3eb;
+  --color-panel: #fffdf7;
+  --color-panel-raised: #efede4;
+  --color-paper: #202820;
+  --color-muted: #59645b;
+  --color-neon: #08734e;
+  --color-acid: #586b13;
+  --border: rgba(32, 40, 32, .16);
+  --muted: #59645b;
+  color: #202820;
+  background: #f5f3eb;
+}
+
+html[data-site-theme="day"] .public-shell,
+html[data-site-theme="day"] .public-shell .site-header,
+html[data-site-theme="day"] .public-shell .hero-section,
+html[data-site-theme="day"] .public-shell .ticker,
+html[data-site-theme="day"] .public-shell .section,
+html[data-site-theme="day"] .public-shell .site-footer,
+html[data-site-theme="day"] .public-shell .inner-page-banner,
+html[data-site-theme="day"] .public-shell .inner-content-section,
+html[data-site-theme="day"] .public-shell .booking-form,
+html[data-site-theme="day"] .public-shell .inner-service-card,
+html[data-site-theme="day"] .public-shell .service-card,
+html[data-site-theme="day"] .public-shell .proof-card,
+html[data-site-theme="day"] .public-shell .shop-empty-state,
+html[data-site-theme="day"] .public-shell .my-booking-card,
+html[data-site-theme="day"] .public-shell .analytics-consent,
+html[data-site-theme="day"] .public-shell .mobile-bottom-nav {
+  transition: background-color .32s ease, color .32s ease, border-color .32s ease, box-shadow .32s ease;
+}
+
+html[data-site-theme="day"] .public-shell .site-header {
+  border-color: rgba(32, 40, 32, .14);
+  background: rgba(249, 247, 239, .92);
+}
+
+html[data-site-theme="day"] .public-shell .mobile-nav {
+  color: #344139;
+}
+
+html[data-site-theme="day"] .public-shell .menu-toggle {
+  color: #202820;
+}
+
+html[data-site-theme="day"] .public-shell .brand-mark small {
+  color: #59645b;
+}
+
+html[data-site-theme="day"] .public-shell .hero-section {
+  background: #efede4;
+}
+
+html[data-site-theme="day"] .public-shell .hero-photo {
+  filter: saturate(.72) brightness(.9);
+}
+
+html[data-site-theme="day"] .public-shell .hero-scrim {
+  background: linear-gradient(90deg, rgba(245, 243, 235, .99) 3%, rgba(245, 243, 235, .96) 28%, rgba(245, 243, 235, .78) 49%, rgba(245, 243, 235, .08) 100%), linear-gradient(0deg, rgba(245, 243, 235, .9), transparent 30%);
+}
+
+html[data-site-theme="day"] .public-shell .hero-description,
+html[data-site-theme="day"] .public-shell .essence-lead,
+html[data-site-theme="day"] .public-shell .promise-list li,
+html[data-site-theme="day"] .public-shell .booking-trust span,
+html[data-site-theme="day"] .public-shell .footer-detail,
+html[data-site-theme="day"] .public-shell .footer-detail-link,
+html[data-site-theme="day"] .public-shell .footer-nav a,
+html[data-site-theme="day"] .public-shell .footer-legal-links a,
+html[data-site-theme="day"] .public-shell .footer-credit a,
+html[data-site-theme="day"] .public-shell .inner-copy,
+html[data-site-theme="day"] .public-shell .service-detail-grid > div > p:not(.eyebrow):not(.service-facts),
+html[data-site-theme="day"] .public-shell .contact-info,
+html[data-site-theme="day"] .public-shell .cms-public-section > p:not(.eyebrow),
+html[data-site-theme="day"] .public-shell .my-booking-time p {
+  color: #39453d;
+}
+
+html[data-site-theme="day"] .public-shell .hero-note,
+html[data-site-theme="day"] .public-shell .scroll-cue,
+html[data-site-theme="day"] .public-shell .proof-index,
+html[data-site-theme="day"] .public-shell .proof-foot,
+html[data-site-theme="day"] .public-shell .proof-note,
+html[data-site-theme="day"] .public-shell .booking-location,
+html[data-site-theme="day"] .public-shell .footer-hours-note,
+html[data-site-theme="day"] .public-shell .footer-bottom,
+html[data-site-theme="day"] .public-shell .my-bookings-help,
+html[data-site-theme="day"] .public-shell .optional-label,
+html[data-site-theme="day"] .public-shell .form-privacy {
+  color: #59645b;
+}
+
+html[data-site-theme="day"] .public-shell .ticker {
+  border-color: rgba(8, 115, 78, .24);
+  background: #e8eee6;
+}
+
+html[data-site-theme="day"] .public-shell .ticker-item {
+  color: #344139;
+}
+
+html[data-site-theme="day"] .public-shell .home-intro-section,
+html[data-site-theme="day"] .public-shell .essence-section,
+html[data-site-theme="day"] .public-shell .faq-section {
+  background: #efede4;
+}
+
+html[data-site-theme="day"] .public-shell .proof-section,
+html[data-site-theme="day"] .public-shell .booking-section,
+html[data-site-theme="day"] .public-shell .site-footer {
+  background-color: #f5f3eb;
+}
+
+html[data-site-theme="day"] .public-shell .proof-card {
+  border-color: var(--border);
+  background: linear-gradient(140deg, #fffdf7, #efede4);
+}
+
+html[data-site-theme="day"] .public-shell .proof-card-featured {
+  border-color: rgba(8, 115, 78, .38);
+  background: linear-gradient(145deg, rgba(8, 115, 78, .08), #fffdf7 72%);
+}
+
+html[data-site-theme="day"] .public-shell .photo-break-bg {
+  background: linear-gradient(90deg, rgba(245, 243, 235, .88), rgba(245, 243, 235, .52), rgba(245, 243, 235, .86)), url("https://images.unsplash.com/photo-1593702275687-f8b402bf1fb5?auto=format&fit=crop&w=2000&q=85") center 48% / cover;
+}
+
+html[data-site-theme="day"] .public-shell .photo-break-content p {
+  color: #202820;
+}
+
+html[data-site-theme="day"] .public-shell .booking-section {
+  background: radial-gradient(ellipse at 12% 50%, rgba(8, 115, 78, .08), transparent 39%), #f5f3eb;
+}
+
+html[data-site-theme="day"] .public-shell .booking-form,
+html[data-site-theme="day"] .public-shell .inner-service-card,
+html[data-site-theme="day"] .public-shell .my-booking-card,
+html[data-site-theme="day"] .public-shell .my-bookings-empty,
+html[data-site-theme="day"] .public-shell .cms-public-section,
+html[data-site-theme="day"] .public-shell .shop-empty-state,
+html[data-site-theme="day"] .public-shell .analytics-consent {
+  border-color: rgba(32, 40, 32, .16);
+  background-color: #fffdf7;
+}
+
+html[data-site-theme="day"] .public-shell .booking-form {
+  border-color: rgba(8, 115, 78, .3);
+  box-shadow: 0 22px 70px rgba(32, 40, 32, .1);
+}
+
+html[data-site-theme="day"] .public-shell .booking-form-intro,
+html[data-site-theme="day"] .public-shell .booking-form label,
+html[data-site-theme="day"] .public-shell .booking-slot-label,
+html[data-site-theme="day"] .public-shell .analytics-consent p,
+html[data-site-theme="day"] .public-shell .analytics-consent button:not(.button) {
+  color: #344139;
+}
+
+html[data-site-theme="day"] .public-shell .booking-form input,
+html[data-site-theme="day"] .public-shell .booking-form select,
+html[data-site-theme="day"] .public-shell .booking-form textarea,
+html[data-site-theme="day"] .public-shell .booking-slot {
+  border-color: #b7c1b6;
+  background: #fff;
+  color: #202820;
+  color-scheme: light;
+}
+
+html[data-site-theme="day"] .public-shell .booking-form input::placeholder,
+html[data-site-theme="day"] .public-shell .booking-form textarea::placeholder {
+  color: #667167;
+  opacity: 1;
+}
+
+html[data-site-theme="day"] .public-shell .booking-slot-time {
+  color: #202820;
+}
+
+html[data-site-theme="day"] .public-shell .booking-slot-reserved {
+  border-color: #cbd1c8;
+  background: #eeede7;
+}
+
+html[data-site-theme="day"] .public-shell .form-step,
+html[data-site-theme="day"] .public-shell .booking-slot-message {
+  color: #59645b;
+}
+
+html[data-site-theme="day"] .public-shell .form-error,
+html[data-site-theme="day"] .public-shell .content-error {
+  color: #a3261e;
+}
+
+html[data-site-theme="day"] .public-shell .form-success {
+  color: #08734e;
+}
+
+html[data-site-theme="day"] .public-shell .button {
+  border-color: #88dcae;
+  background: #88dcae;
+  color: #10251a;
+}
+
+html[data-site-theme="day"] .public-shell .button:hover {
+  border-color: #a2e8c2;
+  background: #a2e8c2;
+  box-shadow: 0 0 26px rgba(8, 115, 78, .16);
+}
+
+html[data-site-theme="day"] .public-shell .text-link,
+html[data-site-theme="day"] .public-shell .service-link,
+html[data-site-theme="day"] .public-shell .footer-text-link,
+html[data-site-theme="day"] .public-shell .footer-detail-link:hover,
+html[data-site-theme="day"] .public-shell .footer-nav a:hover,
+html[data-site-theme="day"] .public-shell .footer-legal-links a:hover,
+html[data-site-theme="day"] .public-shell .footer-credit a:hover,
+html[data-site-theme="day"] .public-shell .privacy-settings-link {
+  color: #08734e;
+}
+
+html[data-site-theme="day"] .public-shell .mobile-bottom-nav {
+  border-color: rgba(32, 40, 32, .16);
+  background: rgba(249, 247, 239, .96);
+  box-shadow: 0 -8px 26px rgba(32, 40, 32, .1);
+}
+
+html[data-site-theme="day"] .public-shell .mobile-bottom-nav > a,
+html[data-site-theme="day"] .public-shell .mobile-bottom-nav > button {
+  color: #59645b;
+}
+
+html[data-site-theme="day"] .public-shell .mobile-bottom-nav > button:hover {
+  color: #08734e;
+}
+
+html[data-site-theme="day"] .public-shell .mobile-bottom-nav > a[aria-current="page"],
+html[data-site-theme="day"] .public-shell .mobile-bottom-nav .mobile-bottom-nav-booking {
+  color: #08734e;
+}
+
+html[data-site-theme="day"] .public-shell .header-theme-toggle {
+  border-color: var(--border);
+  color: #08734e;
+}
+
+html[data-site-theme="day"] .public-shell .header-theme-toggle:hover {
+  background: rgba(8, 115, 78, .08);
+}
+
+html[data-site-theme="day"] .public-shell .bottom-nav-cta-icon {
+  border-color: #f5f3eb;
+  background: #88dcae;
+  color: #10251a;
+}
+
+html[data-site-theme="day"] .public-shell .faq-page,
+html[data-site-theme="day"] .public-shell .booking-page,
+html[data-site-theme="day"] .public-shell .spectral-bookings-page,
+html[data-site-theme="day"] .public-shell .services-light-page {
+  background-color: #f5f3eb;
+}
+
+html[data-site-theme="day"] .public-shell .faq-page > .faq-page-background,
+html[data-site-theme="day"] .public-shell .booking-page > .booking-page-background {
+  opacity: .14;
+}
+
+html[data-site-theme="day"] .public-shell .spectral-bookings-page > .meus-horarios-background {
+  opacity: .16;
+}
+
+html[data-site-theme="day"] .public-shell .faq-page .inner-page-banner,
+html[data-site-theme="day"] .public-shell .faq-page .inner-content-section,
+html[data-site-theme="day"] .public-shell .booking-page .inner-page-banner,
+html[data-site-theme="day"] .public-shell .booking-page .inner-content-section,
+html[data-site-theme="day"] .public-shell .spectral-bookings-page .inner-page-banner,
+html[data-site-theme="day"] .public-shell .spectral-bookings-page .inner-content-section,
+html[data-site-theme="day"] .public-shell .services-light-page .inner-page-banner,
+html[data-site-theme="day"] .public-shell .services-light-page .inner-content-section {
+  background: rgba(245, 243, 235, .91);
+}
+
+html[data-site-theme="day"] .public-shell .inner-page-banner {
+  background: radial-gradient(ellipse at 82% 45%, rgba(8, 115, 78, .08), transparent 40%), #f1efe6;
+}
+
+html[data-site-theme="day"] .public-shell .inner-content-section {
+  background: #f5f3eb;
+}
+
+html[data-site-theme="day"] .public-shell .inner-service-card {
+  background: #fffdf7;
+}
+
+html[data-site-theme="day"] .public-shell .service-facts span {
+  color: #586b13;
+}
+
+html[data-site-theme="day"] .public-shell .faq-question-form textarea,
+html[data-site-theme="day"] .public-shell .contact-form textarea {
+  border-color: #b7c1b6;
+  background: #fff;
+  color: #202820;
+  color-scheme: light;
+}
+
+html[data-site-theme="day"] .public-shell .my-bookings-empty,
+html[data-site-theme="day"] .public-shell .shop-empty-state {
+  background: radial-gradient(ellipse at 50% 0, rgba(8, 115, 78, .07), transparent 62%), #fffdf7;
+}
+
+html[data-site-theme="day"] .public-shell .cms-public-section {
+  border-left-color: rgba(8, 115, 78, .42);
+}
+
+html[data-site-theme="day"] .public-shell .analytics-consent {
+  box-shadow: 0 15px 50px rgba(32, 40, 32, .16);
+}
+
+@media (max-width: 767px) {
+  .mobile-nav .header-theme-toggle { display: none; }
+  html[data-site-theme="day"] .public-shell .mobile-nav {
+    border-color: rgba(32, 40, 32, .16);
+    background: rgba(249, 247, 239, .98);
+  }
+
+  html[data-site-theme="day"] .public-shell .mobile-nav > a:not(.button) {
+    border-color: rgba(32, 40, 32, .12);
+  }
+
+}
+
+@media (max-width: 639px) {
+  html[data-site-theme="day"] .public-shell .hero-scrim {
+    background: linear-gradient(0deg, rgba(245, 243, 235, .99) 3%, rgba(245, 243, 235, .93) 30%, rgba(245, 243, 235, .55) 66%, rgba(245, 243, 235, .28) 100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-site-theme="day"] .public-shell,
+  html[data-site-theme="day"] .public-shell * {
+    transition-duration: 0s !important;
+  }
 }
