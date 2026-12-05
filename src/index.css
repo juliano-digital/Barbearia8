@@ -229,6 +229,17 @@ img { display: block; max-width: 100%; }
   .hero-copy { width: 620px; }
 }
 
+@media (max-width: 1100px) {
+  .faq-page-grid { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+  .faq-page-grid > .faq-list,
+  .faq-page-grid > .faq-question-form { width: 100%; max-width: none; }
+  .faq-list { min-width: 0; }
+  .faq-item { width: 100%; }
+  .faq-item summary { min-height: 66px; height: auto; line-height: 1.45; }
+  .faq-item summary > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .faq-item > p { width: auto; max-width: none; margin-right: 38px; overflow-wrap: anywhere; }
+}
+
 @media (max-width: 900px) {
   .shell { width: min(100% - 40px, 720px); }
   .section { padding-block: 82px; }
@@ -525,6 +536,18 @@ img { display: block; max-width: 100%; }
 .faq-question-form textarea { width: 100%; min-height: 120px; padding: 11px 13px; border: 1px solid #2a332e; border-radius: 4px; outline: 0; resize: vertical; background: #0a0d0b; color: var(--color-paper); font: inherit; font-size: 12px; }
 .faq-question-form textarea::placeholder { color: #69746d; }
 .faq-question-form textarea:focus { border-color: var(--color-neon); box-shadow: 0 0 0 3px rgba(0,230,160,.1); }
+@media (max-width: 1100px) {
+  .faq-page-grid { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+  .faq-page-grid > .faq-list,
+  .faq-page-grid > .faq-question-form { min-width: 0; width: 100%; max-width: none; }
+}
+@media (max-width: 767px) {
+  .faq-page-grid { gap: 28px; }
+  .faq-question-form { padding: clamp(16px, 5vw, 23px); }
+  .faq-question-form h2 { font-size: clamp(30px, 7vw, 38px); }
+  .faq-item summary { font-size: 12px; }
+  .faq-item > p { font-size: 12px; line-height: 1.7; }
+}
 .my-bookings-page { max-width: 860px; }
 .my-bookings-lookup { max-width: 620px; margin-inline: auto; padding: 25px; }
 .my-bookings-lookup h2 { margin: 15px 0 10px; font: 600 clamp(30px, 3.6vw, 42px)/1.08 var(--font-display); }
