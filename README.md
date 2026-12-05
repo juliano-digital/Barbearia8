@@ -51,6 +51,9 @@ To create the first administrator:
 
 The CMS supports pages and JSON content sections, services, FAQs, authorized
 testimonials, contact requests, business/theme settings, and image uploads.
+The `loja` migration adds the store catalog; administrators manage products at
+`/admin/loja`, and the public `/loja` page displays product images, prices,
+stock, and availability.
 Storage uploads accept JPG, PNG, or WebP up to 8 MB. Public analytics events
 are recorded only after the visitor opts in; choosing “Recusar” prevents
 analytics writes. The first admin must be bootstrapped through Supabase; public

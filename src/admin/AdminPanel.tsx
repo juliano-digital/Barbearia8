@@ -9,6 +9,7 @@ import {
   Images,
   LogOut,
   MessageSquareQuote,
+  PackageOpen,
   Scissors,
   Settings,
 } from "lucide-react";
@@ -22,18 +23,21 @@ import {
   deletePage,
   deletePageSection,
   deleteService,
+  deleteStoreProduct,
   deleteTestimonial,
   getAdminAnalyticsSummary,
   listAdminFaqs,
   listAdminPages,
   listAdminSections,
   listAdminServices,
+  listAdminStoreProducts,
   listAdminTestimonials,
   listBookings,
   saveFaq,
   savePage,
   savePageSection,
   saveService,
+  saveStoreProduct,
   saveTestimonial,
   updateBookingStatus,
   updateSiteSettings,
@@ -48,10 +52,12 @@ import type {
   PageSectionRecord,
   ServiceRecord,
   SiteSettings,
+  StoreProductRecord,
   TestimonialRecord,
 } from "../types/database";
 
 const navigation = [
+  { to: "/admin/loja", label: "Loja", icon: PackageOpen },
   { to: "/admin", label: "Visão geral", icon: BarChart3, end: true },
   { to: "/admin/pages", label: "Páginas", icon: FileText },
   { to: "/admin/services", label: "Serviços", icon: Scissors },
@@ -560,6 +566,123 @@ export function ServicesManager() {
             <div className="admin-span-two"><label>Imagem</label><ImageUploader folder="services" value={imageUrl} onUploaded={setImageUrl} /></div>
             {actionError && <div className="admin-span-two"><AdminNotice error={actionError} /></div>}
             <div className="admin-form-actions admin-span-two"><button className="button">Salvar serviço</button><button type="button" className="admin-secondary-button" onClick={() => setEditing(null)}>Cancelar</button></div>
+          </form>
+        </section>
+      )}
+    </>
+  );
+}
+
+export function StoreProductsManager() {
+  const { data: products, loading, error, reload } = useAsyncData(listAdminStoreProducts, []);
+  const [editing, setEditing] = useState<StoreProductRecord | "new" | null>(null);
+  const [imageUrl, setImageUrl] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  function startEdit(product: StoreProductRecord | null) {
+    setActionError("");
+    setEditing(product ?? "new");
+    setImageUrl(product?.image_url ?? "");
+  }
+
+  async function remove(product: StoreProductRecord) {
+    if (!window.confirm(`Excluir o produto “${product.title}”?`)) return;
+    setActionError("");
+    try {
+      await deleteStoreProduct(product.id);
+      reload();
+    } catch (reason) {
+      setActionError(messageOf(reason));
+    }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setActionError("");
+    if (!imageUrl) {
+      setActionError("Envie uma imagem para o produto antes de salvar.");
+      return;
+    }
+
+    const data = new FormData(event.currentTarget);
+    const product = editing && editing !== "new" ? editing : null;
+    setSaving(true);
+    try {
+      await saveStoreProduct({
+        image_url: imageUrl,
+        title: String(data.get("title") ?? "").trim(),
+        description: String(data.get("description") ?? "").trim(),
+        price: Number(data.get("price")),
+        stock_quantity: Number(data.get("stock_quantity")),
+        is_available: data.get("is_available") === "on",
+      }, product?.id);
+      setEditing(null);
+      reload();
+    } catch (reason) {
+      setActionError(messageOf(reason));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <AdminPageHeader title="Loja" description="Cadastre produtos, acompanhe o estoque e controle o que aparece como disponível no catálogo.">
+        <button className="button" type="button" onClick={() => startEdit(null)}>Adicionar produto</button>
+      </AdminPageHeader>
+      {error && <AdminNotice error={error} />}
+      {actionError && !editing && <AdminNotice error={actionError} />}
+      <section className="store-admin-grid" aria-label="Produtos cadastrados">
+        {loading && <p className="admin-muted">Carregando produtos...</p>}
+        {!loading && products?.length === 0 && (
+          <div className="admin-panel-card store-admin-empty">
+            <PackageOpen size={24} aria-hidden="true" />
+            <strong>Nenhum produto cadastrado</strong>
+            <p>Adicione o primeiro produto para começar a montar o catálogo da loja.</p>
+          </div>
+        )}
+        {products?.map((product) => (
+          <article className="store-admin-card" key={product.id}>
+            <img src={product.image_url} alt="" />
+            <div className="store-admin-card-content">
+              <div className="store-admin-card-heading">
+                <h2>{product.title}</h2>
+                <span className={product.is_available && product.stock_quantity > 0 ? "status-pill published" : "status-pill"}>
+                  {product.is_available && product.stock_quantity > 0 ? "Disponível" : "Indisponível"}
+                </span>
+              </div>
+              <p>{product.description}</p>
+              <div className="store-admin-card-meta">
+                <strong>{product.price.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</strong>
+                <span>{product.stock_quantity} em estoque</span>
+              </div>
+              <div className="admin-row-actions">
+                <button type="button" onClick={() => startEdit(product)}>Editar</button>
+                <button type="button" className="danger-action" onClick={() => void remove(product)}>Excluir</button>
+              </div>
+            </div>
+          </article>
+        ))}
+      </section>
+      {editing && (
+        <section className="admin-panel-card">
+          <h2>{editing === "new" ? "Adicionar produto" : `Editar ${editing.title}`}</h2>
+          <form className="admin-form-grid" onSubmit={(event) => void handleSubmit(event)}>
+            <label>Nome do produto<input name="title" defaultValue={editing === "new" ? "" : editing.title} required maxLength={120} /></label>
+            <label>Preço (R$)<input name="price" type="number" min="0" step="0.01" defaultValue={editing === "new" ? "" : editing.price} required /></label>
+            <label className="admin-span-two">Descrição<textarea name="description" defaultValue={editing === "new" ? "" : editing.description} rows={4} required maxLength={2000} /></label>
+            <label>Quantidade em estoque<input name="stock_quantity" type="number" min="0" step="1" defaultValue={editing === "new" ? 0 : editing.stock_quantity} required /></label>
+            <label className="admin-checkbox"><input name="is_available" type="checkbox" defaultChecked={editing === "new" ? true : editing.is_available} /> Produto disponível</label>
+            <div className="admin-span-two">
+              <label>Imagem do produto</label>
+              <ImageUploader folder="loja" value={imageUrl} onUploaded={setImageUrl} />
+            </div>
+            {actionError && <div className="admin-span-two"><AdminNotice error={actionError} /></div>}
+            <div className="admin-form-actions admin-span-two">
+              <button className="button" type="submit" disabled={saving}>{saving ? "Salvando..." : "Salvar produto"}</button>
+              <button type="button" className="admin-secondary-button" onClick={() => setEditing(null)}>Cancelar</button>
+            </div>
           </form>
         </section>
       )}

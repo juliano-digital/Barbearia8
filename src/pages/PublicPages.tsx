@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } f
 import { Link, useParams } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock3, MapPin, PackageOpen, Scissors } from "lucide-react";
 import { PageMeta } from "../components/PageMeta";
-import FlexCarousel from "../components/flex-carousel/FlexCarousel";
 import HoloMosaic from "../components/holo-mosaic/HoloMosaic";
 import LightTunnel from "../components/light-tunnel/LightTunnel";
 import { useSiteSettings } from "../context/SiteSettingsContext";
@@ -22,6 +21,7 @@ import {
   listPublicFaqs,
   listPublicSections,
   listPublicServices,
+  listPublicStoreProducts,
   reserveBooking,
   submitContactMessage,
 } from "../services/contentService";
@@ -291,56 +291,10 @@ export function FaqPage() {
 }
 
 export function ShopPage() {
-  const featuredProducts = [
-    {
-      name: "Gel Fio Bruto",
-      category: "FINALIZAÇÃO",
-      src: "https://images.unsplash.com/photo-1701976857871-a46363644519?auto=format&fit=crop&w=1200&q=85",
-      alt: "Seleção real de produtos coloridos para estilizar o cabelo",
-    },
-    {
-      name: "Shampoo Fio Bruto",
-      category: "CABELO",
-      src: "https://images.unsplash.com/photo-1747858989102-cca0f4dc4a11?auto=format&fit=crop&w=1200&q=85",
-      alt: "Frasco real de shampoo hidratante",
-    },
-    {
-      name: "Pomada Fio Bruto",
-      category: "ESTILO",
-      src: "https://images.unsplash.com/photo-1775127741095-86ee33b6b385?auto=format&fit=crop&w=1200&q=85",
-      alt: "Pote real de pomada para cabelo",
-    },
-    {
-      name: "Coloração Fio Bruto",
-      category: "COR",
-      src: "https://images.unsplash.com/photo-1610595426075-eed5a3f521ee?auto=format&fit=crop&w=1200&q=85",
-      alt: "Produtos reais de coloração e cuidado capilar",
-    },
-    {
-      name: "Óleo para Barba Fio Bruto",
-      category: "BARBA",
-      src: "https://images.unsplash.com/photo-1673350963997-fc802e774580?auto=format&fit=crop&w=1200&q=85",
-      alt: "Frasco real de óleo para barba",
-    },
-    {
-      name: "Camiseta Fio Bruto",
-      category: "VESTUÁRIO",
-      src: "https://images.unsplash.com/photo-1620799139507-2a76f79a2f4d?auto=format&fit=crop&w=1200&q=85",
-      alt: "Camiseta real em foto de catálogo",
-    },
-    {
-      name: "Kit Cuidado Fio Bruto",
-      category: "KIT COMPLETO",
-      src: "https://images.unsplash.com/photo-1621607505833-616916c46a25?auto=format&fit=crop&w=1200&q=85",
-      alt: "Kit real de produtos e ferramentas para barba",
-    },
-  ];
-  const carouselItems = featuredProducts.map((product) => ({
-    src: product.src,
-    alt: product.alt,
-    title: product.name,
-    subtitle: product.category,
-  }));
+  const { settings } = useSiteSettings();
+  const fallbackWhatsApp = (import.meta.env.VITE_WHATSAPP_NUMBER ?? "").replace(/\D/g, "");
+  const whatsapp = (settings.whatsapp_number ?? fallbackWhatsApp).replace(/\D/g, "");
+  const { data: products, loading, error } = useAsyncData(listPublicStoreProducts, []);
 
   return (
     <>
@@ -351,43 +305,69 @@ export function ShopPage() {
         body="Acompanhe por aqui os produtos selecionados para completar sua rotina de cuidados."
       />
       <section className="section inner-content-section shop-section">
-        <div className="shell shop-carousel-section">
+        <div className="shell shop-products-section">
           <div className="shop-carousel-heading">
             <p className="eyebrow"><span /> SELEÇÃO FIO BRUTO</p>
             <h2>Cuide do seu <em>estilo.</em></h2>
             <p>Produtos para cabelo, barba e para vestir a identidade da casa.</p>
           </div>
-          <div className="shop-flex-carousel">
-            <FlexCarousel
-              ariaLabel="Produtos em destaque da Fio Bruto Barbearia"
-              items={carouselItems}
-              preset="arch"
-              intro="rise"
-              cardHeight={0.68}
-              gap={12}
-              squeeze={0.16}
-              radius={14}
-              focusOnClick={false}
-              continuous
-              speed={48}
-              captions
-              showCounter={false}
-              captureWheel={false}
-              lensWidth={0.8}
-              lensHeight={0.8}
-              tilt={0}
-              bend={0.32}
-              reach={0.36}
-              curl="rise"
-              dispersion={0.42}
-            />
-          </div>
-        </div>
-        <div className="shell shop-empty-state">
-          <div className="shop-empty-icon" aria-hidden="true"><PackageOpen size={28} /></div>
-          <p className="eyebrow"><span /> CATÁLOGO</p>
-          <h2>Nenhum produto publicado ainda.</h2>
-          <p>Assim que os produtos estiverem disponíveis, você poderá conhecê-los por aqui.</p>
+          {loading && <p className="shop-feedback" role="status">Carregando produtos...</p>}
+          {error && <p className="shop-feedback shop-feedback-error" role="alert">Não foi possível carregar os produtos. Tente novamente mais tarde.</p>}
+          {!loading && !error && products?.length === 0 && (
+            <div className="shop-empty-state">
+              <div className="shop-empty-icon" aria-hidden="true"><PackageOpen size={28} /></div>
+              <p className="eyebrow"><span /> CATÁLOGO</p>
+              <h2>Nenhum produto por aqui, por enquanto.</h2>
+              <p>Estamos preparando uma seleção especial para completar sua rotina de cuidados.</p>
+            </div>
+          )}
+          {!error && products && products.length > 0 && (
+            <div className="shop-product-grid">
+              {products.map((product) => {
+                const available = product.is_available && product.stock_quantity > 0;
+                const formattedPrice = product.price.toLocaleString("pt-BR", {
+                  style: "currency",
+                  currency: "BRL",
+                });
+                const purchaseMessage = encodeURIComponent(
+                  `Olá! Quero comprar ${product.title} por ${formattedPrice}.`,
+                );
+                return (
+                  <article className="shop-product-card" key={product.id}>
+                    <div className="shop-product-image">
+                      <img src={product.image_url} alt={product.title} loading="lazy" />
+                      <span className={available ? "shop-stock-status" : "shop-stock-status unavailable"}>
+                        {available ? "Disponível" : "Indisponível"}
+                      </span>
+                    </div>
+                    <div className="shop-product-copy">
+                      <h3>{product.title}</h3>
+                      <p>{product.description}</p>
+                      <div className="shop-product-meta">
+                        <strong>{formattedPrice}</strong>
+                        <span>{available ? `${product.stock_quantity} em estoque` : "Consulte em breve"}</span>
+                      </div>
+                      {available && whatsapp.length >= 10 && whatsapp.length <= 15 ? (
+                        <a
+                          className="button button-small shop-buy-button"
+                          href={`https://wa.me/${whatsapp}?text=${purchaseMessage}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Comprar ${product.title} pelo WhatsApp`}
+                        >
+                          Comprar <ArrowUpRight size={15} />
+                        </a>
+                      ) : (
+                        <button className="button button-small shop-buy-button" type="button" disabled>
+                          {!available ? "Indisponível" : "WhatsApp não configurado"}
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
     </>

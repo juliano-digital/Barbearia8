@@ -69,6 +69,18 @@ export type ServiceRecord = {
   updated_at: string;
 };
 
+export type StoreProductRecord = {
+  id: string;
+  image_url: string;
+  title: string;
+  description: string;
+  price: number;
+  stock_quantity: number;
+  is_available: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
 export type FaqRecord = {
   id: string;
   question: string;
@@ -151,6 +163,7 @@ export type Database = {
       pages: Table<PageRecord, Omit<PageRecord, "id" | "created_at" | "updated_at">>;
       page_sections: Table<PageSectionRecord, Omit<PageSectionRecord, "id" | "updated_at">>;
       services: Table<ServiceRecord, Omit<ServiceRecord, "id" | "created_at" | "updated_at">>;
+      loja: Table<StoreProductRecord, Omit<StoreProductRecord, "id" | "created_at" | "updated_at">>;
       faqs: Table<FaqRecord, Omit<FaqRecord, "id" | "created_at" | "updated_at">>;
       testimonials: Table<TestimonialRecord, Omit<TestimonialRecord, "id" | "created_at" | "updated_at">>;
       contact_messages: Table<ContactMessageRecord, Omit<ContactMessageRecord, "id" | "created_at" | "status"> & { email?: string | null; service?: string | null; message?: string | null; status?: ContactMessageRecord["status"] }>;

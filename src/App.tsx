@@ -22,6 +22,7 @@ import {
   MediaLibrary,
   MessagesManager,
   PagesManager,
+  StoreProductsManager,
   ServicesManager,
   SettingsManager,
   TestimonialsManager,
@@ -58,6 +59,7 @@ export default function App() {
             <Route index element={<AdminDashboard />} />
             <Route path="pages" element={<PagesManager />} />
             <Route path="services" element={<ServicesManager />} />
+            <Route path="loja" element={<StoreProductsManager />} />
             <Route path="faqs" element={<FaqManager />} />
             <Route path="testimonials" element={<TestimonialsManager />} />
             <Route path="agendamento" element={<MessagesManager />} />

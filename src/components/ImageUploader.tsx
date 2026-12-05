@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { Upload } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
@@ -14,6 +14,7 @@ export function ImageUploader({
   value: string;
   onUploaded: (url: string) => void;
 }) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
 
@@ -39,35 +40,46 @@ export function ImageUploader({
     setUploading(true);
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
     const path = `${folder}/${crypto.randomUUID()}-${safeName}`;
-    const { error: uploadError } = await supabase.storage
-      .from("site-media")
-      .upload(path, file, { cacheControl: "3600", upsert: false });
+    try {
+      const { error: uploadError } = await supabase.storage
+        .from("site-media")
+        .upload(path, file, { cacheControl: "3600", upsert: false });
 
-    if (uploadError) {
-      setError(`Falha no upload: ${uploadError.message}`);
+      if (uploadError) {
+        setError(`Falha no upload: ${uploadError.message}`);
+        return;
+      }
+
+      const { data } = supabase.storage.from("site-media").getPublicUrl(path);
+      onUploaded(data.publicUrl);
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : "Erro inesperado ao enviar a imagem.";
+      setError(`Falha no upload: ${message}`);
+    } finally {
       setUploading(false);
-      return;
     }
-
-    const { data } = supabase.storage.from("site-media").getPublicUrl(path);
-    onUploaded(data.publicUrl);
-    setUploading(false);
   }
 
   return (
     <div className="image-uploader">
       {value && <img src={value} alt="Pré-visualização da imagem selecionada" />}
-      <label className="admin-upload-button">
+      <button
+        className="admin-upload-button"
+        type="button"
+        disabled={uploading}
+        onClick={() => fileInputRef.current?.click()}
+      >
         <Upload size={15} />
         {uploading ? "Enviando..." : value ? "Substituir imagem" : "Enviar imagem"}
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          disabled={uploading}
-          onChange={handleUpload}
-          hidden
-        />
-      </label>
+      </button>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        disabled={uploading}
+        onChange={handleUpload}
+        hidden
+      />
       {error && <p className="admin-error" role="alert">{error}</p>}
     </div>
   );

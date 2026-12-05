@@ -10,6 +10,7 @@ import type {
   PageSectionRecord,
   ServiceRecord,
   SiteSettings,
+  StoreProductRecord,
   TestimonialRecord,
 } from "../types/database";
 
@@ -316,6 +317,43 @@ export async function saveService(
 
 export async function deleteService(id: string) {
   const { error } = await requireSupabase().from("services").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function listPublicStoreProducts(): Promise<StoreProductRecord[]> {
+  const { data, error } = await requireSupabase()
+    .from("loja")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function listAdminStoreProducts(): Promise<StoreProductRecord[]> {
+  const { data, error } = await requireSupabase()
+    .from("loja")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function saveStoreProduct(
+  values: Pick<StoreProductRecord, "image_url" | "title" | "description" | "price" | "stock_quantity" | "is_available">,
+  id?: string,
+) {
+  const client = requireSupabase();
+  if (id) {
+    const { error } = await client.from("loja").update(values).eq("id", id);
+    if (error) throw error;
+    return;
+  }
+  const { error } = await client.from("loja").insert(values);
+  if (error) throw error;
+}
+
+export async function deleteStoreProduct(id: string) {
+  const { error } = await requireSupabase().from("loja").delete().eq("id", id);
   if (error) throw error;
 }
 
