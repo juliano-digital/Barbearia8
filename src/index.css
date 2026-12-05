@@ -232,6 +232,9 @@ img { display: block; max-width: 100%; }
 @media (max-width: 900px) {
   .shell { width: min(100% - 40px, 720px); }
   .section { padding-block: 82px; }
+  .faq-page-grid { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+  .faq-page-grid > .faq-list,
+  .faq-page-grid > .faq-question-form { width: 100%; max-width: none; }
   .footer-main { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .footer-brand-block { grid-column: span 2; }
   .mobile-nav { gap: 18px; }
@@ -355,6 +358,20 @@ img { display: block; max-width: 100%; }
 
 @media (max-width: 767px) {
   .public-shell { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .faq-page-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .faq-page-grid > .faq-list,
+  .faq-page-grid > .faq-question-form { width: 100%; max-width: none; }
+  .faq-page .inner-content-section { padding-block: 48px 64px; }
+  .faq-item summary { gap: 12px; line-height: 1.45; }
+  .faq-item > p { margin-right: 32px; }
+  .faq-question-form { padding: 23px 20px; }
+  .faq-question-form h2 { margin-block: 13px 9px; font-size: clamp(30px, 9vw, 38px); }
+  .faq-question-form .booking-form-intro { margin-bottom: 2px; }
+  .faq-question-form label { margin-top: 15px; }
+  .faq-question-form input,
+  .faq-question-form textarea { font-size: 16px; }
+  .faq-question-form textarea { min-height: 132px; }
+  .faq-question-form .form-submit { width: 100%; }
   .mobile-bottom-nav {
     position: fixed;
     z-index: 50;
@@ -472,7 +489,6 @@ img { display: block; max-width: 100%; }
 .spectral-bookings-content { position: relative; z-index: 1; }
 .spectral-bookings-page .inner-page-banner, .spectral-bookings-page .inner-content-section { background: transparent; }
 .services-light-page { position: relative; isolation: isolate; overflow: hidden; min-height: 65vh; background: #080a09; }
-.services-light-page > .services-light-background { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .services-light-content { position: relative; z-index: 1; }
 .services-light-page .inner-page-banner, .services-light-page .inner-content-section { background: transparent; }
 .inner-page-banner::after { position: absolute; right: 0; bottom: 0; left: 0; height: 1px; content: ""; background: linear-gradient(90deg, transparent, rgba(0,230,160,.45), transparent); }
@@ -708,9 +724,9 @@ img { display: block; max-width: 100%; }
   .shop-flex-carousel { height: 400px; }
   .analytics-consent { right: 10px; bottom: 72px; left: 10px; display: grid; gap: 12px; padding: 13px; }
   .analytics-consent > div { justify-content: flex-end; }
-  .inner-page-banner { padding-block: 145px 60px; }
-  .inner-page-banner h1 { font-size: clamp(46px, 12vw, 64px); }
-  .inner-page-banner .shell > p:last-child { font-size: 12px; }
+  .inner-page-banner { padding-block: 125px 48px; }
+  .inner-page-banner h1 { margin-block: 16px 12px; font-size: clamp(42px, 13vw, 56px); line-height: 1.02; }
+  .inner-page-banner .shell > p:last-child { font-size: 12px; line-height: 1.65; }
   .inner-copy-grid, .service-detail-grid, .contact-page-grid { grid-template-columns: 1fr; gap: 28px; }
   .inner-copy-grid h2, .contact-details h2, .service-detail-grid h2 { font-size: 42px; }
   .my-bookings-lookup { padding: 21px 18px; }

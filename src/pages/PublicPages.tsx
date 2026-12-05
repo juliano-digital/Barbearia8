@@ -4,7 +4,6 @@ import { ArrowRight, ArrowUpRight, CalendarDays, Clock3, MapPin, PackageOpen, Sc
 import { PageMeta } from "../components/PageMeta";
 import FlexCarousel from "../components/flex-carousel/FlexCarousel";
 import HoloMosaic from "../components/holo-mosaic/HoloMosaic";
-import LightRays from "../components/light-rays/LightRays";
 import LightTunnel from "../components/light-tunnel/LightTunnel";
 import { useSiteSettings } from "../context/SiteSettingsContext";
 import { trackEvent } from "../lib/analytics";
@@ -103,27 +102,6 @@ export function ServicesPage() {
     <>
       <PageMeta title={page?.title ?? "Serviços"} description={page?.seo_description ?? "Cortes, barba e combos da Fio Bruto Barbearia."} />
       <main className="services-light-page">
-        <LightRays
-          className="services-light-background"
-          raysOrigin="top-center"
-          raysColor="#00e6a0"
-          raysSpeed={0.75}
-          lightSpread={0.5}
-          rayLength={3}
-          rayDensity={1.4}
-          tilt={1}
-          raySharpness={0.6}
-          glow={0.6}
-          haze={0.15}
-          atmosphere={0}
-          intensity={1}
-          saturation={1.3}
-          followMouse={false}
-          cursorShadow={false}
-          clickPulse={false}
-          opacity={0.8}
-          maxDevicePixelRatio={1.5}
-        />
         <div className="services-light-content">
           <PageBanner eyebrow="SERVIÇOS" title={<>Técnica no detalhe. <em>Estilo com identidade.</em></>} body="Conheça os serviços da barbearia e encontre o cuidado que combina com você." />
           <section className="section inner-content-section">
