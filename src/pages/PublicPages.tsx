@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock3, MapPin, PackageOpen, Scissors } from "lucide-react";
 import { PageMeta } from "../components/PageMeta";
@@ -29,8 +29,6 @@ import { useAsyncData } from "../hooks/useAsyncData";
 import type { FaqRecord, Json, PageSectionRecord, ServiceRecord } from "../types/database";
 
 type Copy = Record<string, string>;
-
-const GhostFibers = lazy(() => import("../components/ghost-fibers/GhostFibers"));
 
 function readCopy(value: Json): Copy {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
@@ -624,18 +622,6 @@ export function ContactPage() {
     <>
       <PageMeta title={page?.title ?? "Contato e agendamento"} description={page?.seo_description ?? "Peça seu horário com a Fio Bruto Barbearia."} />
       <main className="booking-page">
-        <Suspense fallback={null}>
-          <GhostFibers
-            aria-hidden="true"
-            className="booking-page-background"
-            glowColor="#8b5cf6"
-            lineColor="#dfd1fc"
-            secondaryColor="#6f4ac5"
-            dpr={1.5}
-            mouseInteraction={false}
-            pulseOnClick={false}
-          />
-        </Suspense>
         <div className="booking-page-content">
           <PageBanner
             eyebrow="AGENDE SEU HORÁRIO"

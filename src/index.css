@@ -501,7 +501,6 @@ img { display: block; max-width: 100%; }
 .faq-page-content { position: relative; z-index: 1; }
 .faq-page .inner-page-banner, .faq-page .inner-content-section { background: transparent; }
 .booking-page { position: relative; isolation: isolate; overflow: hidden; background: #080a09; }
-.booking-page > .booking-page-background { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .booking-page-content { position: relative; z-index: 1; }
 .booking-page .inner-page-banner, .booking-page .inner-content-section { background: transparent; }
 .spectral-bookings-page { position: relative; isolation: isolate; overflow: hidden; min-height: 65vh; background: #080a09; }
@@ -1116,8 +1115,7 @@ html[data-site-theme="day"] .public-shell .services-light-page {
   background-color: #f5f3eb;
 }
 
-html[data-site-theme="day"] .public-shell .faq-page > .faq-page-background,
-html[data-site-theme="day"] .public-shell .booking-page > .booking-page-background {
+html[data-site-theme="day"] .public-shell .faq-page > .faq-page-background {
   opacity: .14;
 }
 
