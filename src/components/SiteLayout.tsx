@@ -23,6 +23,7 @@ import {
   saveAnalyticsConsent,
   trackEvent,
 } from "../lib/analytics";
+import { PwaInstallPrompt } from "./PwaInstallPrompt";
 
 type SiteTheme = "day" | "night";
 
@@ -206,6 +207,7 @@ export function SiteLayout() {
             Desenvolvido por <a href="https://juliano.appmodelo.com" target="_blank" rel="noreferrer">Juliano / DevLocal</a>
             <a href="https://wa.me/5551993667248" target="_blank" rel="noreferrer" aria-label="Fale com o desenvolvedor pelo WhatsApp">(51) 99366-7248</a>
           </span>
+          <PwaInstallPrompt app="client" />
         </div>
       </footer>
 

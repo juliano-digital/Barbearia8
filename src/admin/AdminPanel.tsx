@@ -14,6 +14,7 @@ import {
   Settings,
 } from "lucide-react";
 import { ImageUploader } from "../components/ImageUploader";
+import { PwaInstallPrompt } from "../components/PwaInstallPrompt";
 import { useAsyncData } from "../hooks/useAsyncData";
 import { useSiteSettings } from "../context/SiteSettingsContext";
 import { requireSupabase, supabase } from "../lib/supabase";
@@ -146,6 +147,7 @@ export function AdminLayout() {
           ))}
         </nav>
         <div className="admin-sidebar-bottom">
+          <PwaInstallPrompt app="admin" />
           {logoutError && <p className="admin-error" role="alert">{logoutError}</p>}
           <Link to="/" className="admin-nav-link"><FileImage size={17} /> Ver site</Link>
           <button type="button" className="admin-nav-link admin-logout" onClick={() => void logout()}><LogOut size={17} /> Sair</button>

@@ -1,7 +1,9 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AdminGuard } from "./components/AdminGuard";
 import { SiteLayout } from "./components/SiteLayout";
 import { SiteSettingsProvider } from "./context/SiteSettingsContext";
+import { registerPwaServiceWorkers } from "./lib/pwa";
 import {
   AboutPage,
   CmsPage,
@@ -28,10 +30,40 @@ import {
   TestimonialsManager,
 } from "./admin/AdminPanel";
 
+function PwaRuntime() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const isAdmin = /^\/admin(?:\/|$)/.test(pathname);
+    const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    const favicon = document.querySelector<HTMLLinkElement>("#app-favicon");
+
+    if (manifest) {
+      manifest.href = isAdmin
+        ? "/manifests/admin.webmanifest"
+        : "/manifests/client.webmanifest";
+    }
+    if (favicon) {
+      favicon.href = isAdmin ? "/admin/pwa/admin-192.svg" : "/brand.svg";
+    }
+    if (isAdmin) {
+      document.title = "Barbearia Admin";
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute("content", "#102019");
+    }
+
+    void registerPwaServiceWorkers(isAdmin);
+  }, [pathname]);
+
+  return null;
+}
+
 export default function App() {
   return (
     <SiteSettingsProvider>
       <BrowserRouter>
+        <PwaRuntime />
         <Routes>
           <Route element={<SiteLayout />}>
             <Route index element={<HomePage />} />

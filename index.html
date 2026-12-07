@@ -2,7 +2,7 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/brand.svg" />
+    <link id="app-favicon" rel="icon" type="image/svg+xml" href="/brand.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#080a09" />
     <meta
@@ -10,6 +10,23 @@
       content="Barba e cabelo sem fórmula. Encontre seu estilo e agende seu horário na Fio Bruto Barbearia."
     />
     <title>Fio Bruto — Barbearia Autoral</title>
+    <script>
+      (() => {
+        const isAdmin = /^\/admin(?:\/|$)/.test(window.location.pathname);
+        const manifest = document.createElement("link");
+        manifest.rel = "manifest";
+        manifest.href = isAdmin
+          ? "/manifests/admin.webmanifest"
+          : "/manifests/client.webmanifest";
+        document.head.append(manifest);
+
+        if (isAdmin) {
+          document.title = "Barbearia Admin";
+          document.querySelector("#app-favicon").href = "/admin/pwa/admin-192.svg";
+          document.querySelector('meta[name="theme-color"]').content = "#102019";
+        }
+      })();
+    </script>
     <script>
       (() => {
         const root = document.documentElement;

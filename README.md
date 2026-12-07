@@ -63,6 +63,35 @@ Before production, test login and RLS using an owner, an editor, and an
 unauthenticated browser, verify the live project URL/key, and add real business
 contact details and image assets.
 
+## Independent client and admin PWAs
+
+The client app (`/`) and admin app (`/admin/`) have separate web manifests,
+stable manifest IDs, icon sets, and Workbox service workers. The client worker
+uses the root scope and explicitly excludes `/admin`; the admin worker is
+served from `/admin/sw.js` and has the more-specific `/admin/` scope. Their
+precache namespaces and navigation caches are separate. Only the SPA shell and
+its built JavaScript/CSS/HTML assets are cached; Supabase and other API
+responses are not intercepted or cached.
+
+The manifest is selected synchronously for direct page loads and updated when
+the SPA navigates between public and admin routes. Install invitations are
+available in the public footer and the admin panel/login. Browsers that expose
+`beforeinstallprompt` get a native prompt; iOS and other browsers get platform
+instructions. Installed status is only reported when the browser exposes it
+for the currently open app (standalone display mode or `appinstalled` event).
+
+On Cloudflare Pages, deploy the Vite `dist` output with the included
+`_headers` file. The two apps share an origin, so the public origin remains
+available to the admin app. By web-app scope rules, the public `/` manifest
+also contains `/admin` URLs; the public worker bypasses those routes and the
+browser selects the more-specific `/admin/` worker. Service-worker caches and
+update lifecycles are separate, but the shared SPA bundle is deployed as one
+release. These path-based boundaries are not origin-level security isolation.
+Supabase Auth, the `is_site_admin` check, and database RLS remain the
+authorization boundary. Use an admin-only subdomain (with matching DNS and
+Cloudflare Pages domain configuration) if independent releases or origin
+isolation are required.
+
 ## Magic UI
 
 The marquee component in `src/components/ui/marquee.tsx` is based on the

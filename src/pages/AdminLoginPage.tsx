@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Scissors } from "lucide-react";
 import { isSupabaseConfigured, requireSupabase } from "../lib/supabase";
+import { PwaInstallPrompt } from "../components/PwaInstallPrompt";
 
 export default function AdminLoginPage() {
   const navigate = useNavigate();
@@ -74,6 +75,7 @@ export default function AdminLoginPage() {
         <button className="button form-submit" type="submit" disabled={submitting}>
           {submitting ? "Verificando..." : "Entrar"}
         </button>
+        <PwaInstallPrompt app="admin" />
         <p className="admin-login-note">A criação de contas é restrita ao administrador do Supabase.</p>
       </form>
     </main>

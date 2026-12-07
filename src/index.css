@@ -218,6 +218,15 @@ img { display: block; max-width: 100%; }
 .footer-legal-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .footer-legal-links a, .footer-credit a { color: #b7c0ba; }
 .privacy-settings-link { padding: 5px 0; border: 0; background: transparent; color: #b7c0ba; font: inherit; cursor: pointer; }
+.pwa-install { color: #b7c0ba; font-size: 10px; }
+.pwa-install summary { min-height: 36px; display: flex; align-items: center; color: var(--color-neon); font-weight: 700; cursor: pointer; }
+.pwa-install-content { display: grid; max-width: 310px; gap: 8px; padding: 8px 0; }
+.pwa-install-content p, .pwa-installed { margin: 0; color: #87918a; font-size: 10px; line-height: 1.6; }
+.pwa-install-content .pwa-install-error { color: #ff9a91; }
+.pwa-install-admin { padding-inline: 11px; }
+.pwa-install-admin summary { min-height: 43px; }
+.pwa-installed { padding: 8px 0; }
+.admin-sidebar-bottom .pwa-installed { padding-inline: 11px; }
 .privacy-settings-link:hover { color: var(--color-neon); }
 .footer-social { color: #69736c; font-size: 8px; font-weight: 700; letter-spacing: .12em; }
 .footer-social:hover { color: var(--color-neon); }
