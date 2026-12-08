@@ -5,6 +5,7 @@ import { PageMeta } from "../components/PageMeta";
 import HoloMosaic from "../components/holo-mosaic/HoloMosaic";
 import LightTunnel from "../components/light-tunnel/LightTunnel";
 import { useSiteSettings } from "../context/SiteSettingsContext";
+import { formatBusinessHours, safeSiteHref } from "../lib/siteContent";
 import { trackEvent } from "../lib/analytics";
 import { isSupabaseConfigured } from "../lib/supabase";
 import {
@@ -39,6 +40,34 @@ function readCopy(value: Json): Copy {
   );
 }
 
+function useEditablePage(slug: string) {
+  const { data: page, loading, error } = useAsyncData(() => getPublicPage(slug), [slug]);
+  const { data: sections } = useAsyncData(
+    () => page ? listPublicSections(page.id) : Promise.resolve([]),
+    [page?.id],
+  );
+  const intro = sections?.find((section) => section.section_key === "intro");
+  return {
+    page,
+    sections: sections ?? [],
+    intro,
+    copy: intro ? readCopy(intro.content) : {},
+    loading,
+    error,
+  };
+}
+
+function copyText(copy: Copy, key: string, fallback: string) {
+  return copy[key] ?? fallback;
+}
+
+function ContentLink({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
+  const safeHref = safeSiteHref(href);
+  return safeHref.startsWith("https:")
+    ? <a className={className} href={safeHref} target="_blank" rel="noreferrer">{children}</a>
+    : <Link className={className} to={safeHref}>{children}</Link>;
+}
+
 function PageBanner({ eyebrow, title, body, bodyClassName }: { eyebrow: string; title: ReactNode; body: string; bodyClassName?: string }) {
   return (
     <section className="inner-page-banner">
@@ -56,57 +85,63 @@ function LoadError({ message }: { message: string }) {
 }
 
 export function AboutPage() {
-  const { data: page, loading, error } = useAsyncData(() => getPublicPage("sobre"), []);
-  const { data: sections } = useAsyncData(
-    () => page ? listPublicSections(page.id) : Promise.resolve([]),
-    [page?.id],
-  );
-  const intro = sections?.find((section) => section.section_key === "intro");
-  const copy = intro ? readCopy(intro.content) : {};
+  const { page, copy, loading, error, intro } = useEditablePage("sobre");
 
   return (
     <>
       <PageMeta title={page?.title ?? "Sobre a barbearia"} description={page?.seo_description ?? "Conheça a proposta e o cuidado da Fio Bruto Barbearia."} />
-      <PageBanner
-        eyebrow="A CASA"
-        title={copy.title ?? "Seu estilo, suas regras."}
-        body={copy.body ?? "Uma conversa antes da tesoura, atenção aos detalhes e um resultado pensado para você."}
-      />
-      <section className="section inner-content-section">
+      {intro && <PageBanner
+        eyebrow={copyText(copy, "eyebrow", "A CASA")}
+        title={copyText(copy, "title", "Seu estilo, suas regras.")}
+        body={copyText(copy, "body", "Uma conversa antes da tesoura, atenção aos detalhes e um resultado pensado para você.")}
+      />}
+      {intro && <section className="section inner-content-section">
+        {copy.image_url && <img className="shell about-page-image" src={copy.image_url} alt={copy.image_alt ?? ""} loading="lazy" />}
         <div className="shell inner-copy-grid">
           <div>
-            <p className="eyebrow"><span /> NOSSA ESSÊNCIA</p>
-            <h2>Mais que passar a máquina.<br /><em>É entender quem senta.</em></h2>
+            <p className="eyebrow"><span /> {copyText(copy, "section_eyebrow", "NOSSA ESSÊNCIA")}</p>
+            <h2>{copyText(copy, "section_title", "Mais que passar a máquina. É entender quem senta.")}</h2>
           </div>
           <div className="inner-copy">
-            <p>A Fio Bruto é uma barbearia autoral dedicada a cabelo e barba, com atendimento direto, técnica e cuidado no acabamento.</p>
-            <p>O primeiro passo é entender o que você quer e como o corte precisa funcionar no seu dia a dia. Sem fórmula pronta e sem pressa no detalhe.</p>
+            <p>{copyText(copy, "paragraph_one", "A Fio Bruto é uma barbearia autoral dedicada a cabelo e barba, com atendimento direto, técnica e cuidado no acabamento.")}</p>
+            <p>{copyText(copy, "paragraph_two", "O primeiro passo é entender o que você quer e como o corte precisa funcionar no seu dia a dia. Sem fórmula pronta e sem pressa no detalhe.")}</p>
             {loading && <p>Carregando conteúdo...</p>}
             {error && <LoadError message={error} />}
           </div>
         </div>
         <div className="shell inner-cta-row">
-          <Link className="button" to="/agendamento">Conheça a casa <ArrowRight size={17} /></Link>
+          <ContentLink className="button" href={copyText(copy, "cta_href", "/agendamento")}>{copyText(copy, "cta_label", "Conheça a casa")} <ArrowRight size={17} /></ContentLink>
         </div>
-      </section>
+      </section>}
     </>
   );
 }
 
 export function ServicesPage() {
   const { data: services, loading, error } = useAsyncData(listPublicServices, []);
-  const { data: page } = useAsyncData(() => getPublicPage("servicos"), []);
+  const { page, copy, intro } = useEditablePage("servicos");
   return (
     <>
       <PageMeta title={page?.title ?? "Serviços"} description={page?.seo_description ?? "Cortes, barba e combos da Fio Bruto Barbearia."} />
       <main className="services-light-page">
         <div className="services-light-content">
-          <PageBanner eyebrow="SERVIÇOS" title={<>Técnica no detalhe. <em>Estilo com identidade.</em></>} body="Conheça os serviços da barbearia e encontre o cuidado que combina com você." />
+          {intro && <PageBanner
+            eyebrow={copyText(copy, "eyebrow", "SERVIÇOS")}
+            title={copyText(copy, "title", "Técnica no detalhe. Estilo com identidade.")}
+            body={copyText(copy, "body", "Conheça os serviços da barbearia e encontre o cuidado que combina com você.")}
+          />}
           <section className="section inner-content-section">
             <div className="shell inner-service-grid">
-              {services?.map((service) => <ServiceTile key={service.id} service={service} />)}
+              {services?.map((service) => (
+                <ServiceTile
+                  key={service.id}
+                  service={service}
+                  detailsLabel={copyText(copy, "details_label", "DETALHES DO SERVIÇO")}
+                  bookingLabel={copyText(copy, "booking_label", "AGENDAR HORÁRIO")}
+                />
+              ))}
               {!loading && services?.length === 0 && (
-                <p className="empty-state">{isSupabaseConfigured ? "Nenhum serviço publicado no momento." : "Os serviços serão exibidos após a configuração do conteúdo."}</p>
+                <p className="empty-state">{copyText(copy, "empty_label", isSupabaseConfigured ? "Nenhum serviço publicado no momento." : "Os serviços serão exibidos após a configuração do conteúdo.")}</p>
               )}
               {loading && <p>Carregando serviços...</p>}
               {error && <LoadError message={error} />}
@@ -118,7 +153,7 @@ export function ServicesPage() {
   );
 }
 
-function ServiceTile({ service }: { service: ServiceRecord }) {
+function ServiceTile({ service, detailsLabel, bookingLabel }: { service: ServiceRecord; detailsLabel: string; bookingLabel: string }) {
   return (
     <article className="inner-service-card">
       {service.image_url ? <img src={service.image_url} alt={`${service.name} na Fio Bruto Barbearia`} loading="lazy" /> : <div className="inner-service-placeholder" aria-hidden="true"><Scissors /></div>}
@@ -132,8 +167,8 @@ function ServiceTile({ service }: { service: ServiceRecord }) {
             {service.duration_minutes !== null && <span>{service.duration_minutes} min</span>}
           </p>
         )}
-        <Link to={`/servicos/${service.slug}`} className="text-link">DETALHES DO SERVIÇO <ArrowRight size={15} /></Link>
-        <Link to="/agendamento" className="text-link service-booking-link">AGENDAR HORÁRIO <ArrowRight size={15} /></Link>
+        <Link to={`/servicos/${service.slug}`} className="text-link">{detailsLabel} <ArrowRight size={15} /></Link>
+        <Link to="/agendamento" className="text-link service-booking-link">{bookingLabel} <ArrowRight size={15} /></Link>
       </div>
     </article>
   );
@@ -141,6 +176,7 @@ function ServiceTile({ service }: { service: ServiceRecord }) {
 
 export function ServiceDetailPage() {
   const { slug = "" } = useParams();
+  const { copy } = useEditablePage("servicos");
   const { data: service, loading, error } = useAsyncData(
     () => getPublicService(slug),
     [slug],
@@ -157,13 +193,13 @@ export function ServiceDetailPage() {
   return (
     <>
       <PageMeta title={service.name} description={service.short_description} />
-      <PageBanner eyebrow="SERVIÇO" title={service.name} body={service.short_description} />
+      <PageBanner eyebrow={copyText(copy, "detail_eyebrow", "SERVIÇO")} title={service.name} body={service.short_description} />
       <section className="section inner-content-section">
         <div className="shell service-detail-grid">
           {service.image_url && <img src={service.image_url} alt="" />}
           <div>
-            <p className="eyebrow"><span /> FEITO PARA VOCÊ</p>
-            <h2>{service.name}, no seu desenho.</h2>
+            <p className="eyebrow"><span /> {copyText(copy, "detail_content_eyebrow", "FEITO PARA VOCÊ")}</p>
+            <h2>{copyText(copy, "detail_heading", "{servico}, no seu desenho.").replaceAll("{servico}", service.name)}</h2>
             <p>{service.body}</p>
             {(service.price !== null || service.duration_minutes !== null) && (
               <p className="service-facts">
@@ -171,7 +207,7 @@ export function ServiceDetailPage() {
                 {service.duration_minutes !== null && <span>{service.duration_minutes} min</span>}
               </p>
             )}
-            <Link className="button" to="/agendamento">Pedir meu horário <ArrowRight size={17} /></Link>
+            <Link className="button" to="/agendamento">{copyText(copy, "detail_cta_label", "Pedir meu horário")} <ArrowRight size={17} /></Link>
           </div>
         </div>
       </section>
@@ -185,7 +221,7 @@ export function FaqPage() {
   const [formError, setFormError] = useState("");
   const [phone, setPhone] = useState("");
   const { data: faqs, loading, error } = useAsyncData(listPublicFaqs, []);
-  const { data: page } = useAsyncData(() => getPublicPage("faq"), []);
+  const { page, copy, intro } = useEditablePage("faq");
 
   async function handleQuestionSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -241,7 +277,11 @@ export function FaqPage() {
           clickSurge={false}
         />
         <div className="faq-page-content">
-          <PageBanner eyebrow="DÚVIDAS" title={<>O que você <em>precisa saber.</em></>} body="Encontre respostas para as perguntas mais comuns ou envie sua dúvida diretamente para a barbearia." />
+          {intro && <PageBanner
+            eyebrow={copyText(copy, "eyebrow", "DÚVIDAS")}
+            title={copyText(copy, "title", "O que você precisa saber.")}
+            body={copyText(copy, "body", "Encontre respostas para as perguntas mais comuns ou envie sua dúvida diretamente para a barbearia.")}
+          />}
           <section className="section inner-content-section">
             <div className="shell faq-page-grid">
               <div className="faq-list inner-faq-list">
@@ -251,19 +291,19 @@ export function FaqPage() {
                 {error && <LoadError message={error} />}
               </div>
               <form className="booking-form faq-question-form" onSubmit={handleQuestionSubmit}>
-                <p className="eyebrow"><span /> FALE COM A GENTE</p>
-                <h2>Ficou com alguma dúvida?</h2>
-                <p className="booking-form-intro">Preencha seus dados e escreva sua pergunta. Nossa equipe responderá pelo telefone informado.</p>
-                <label htmlFor="faq-name">Nome</label>
-                <input id="faq-name" name="name" autoComplete="name" placeholder="Seu nome" minLength={2} maxLength={100} required />
-                <label htmlFor="faq-phone">Telefone</label>
+                <p className="eyebrow"><span /> {copyText(copy, "form_eyebrow", "FALE COM A GENTE")}</p>
+                <h2>{copyText(copy, "form_title", "Ficou com alguma dúvida?")}</h2>
+                <p className="booking-form-intro">{copyText(copy, "form_body", "Preencha seus dados e escreva sua pergunta. Nossa equipe responderá pelo telefone informado.")}</p>
+                <label htmlFor="faq-name">{copyText(copy, "name_label", "Nome")}</label>
+                <input id="faq-name" name="name" autoComplete="name" placeholder={copyText(copy, "name_placeholder", "Seu nome")} minLength={2} maxLength={100} required />
+                <label htmlFor="faq-phone">{copyText(copy, "phone_label", "Telefone")}</label>
                 <input
                   id="faq-phone"
                   name="phone"
                   type="tel"
                   autoComplete="tel"
                   inputMode="numeric"
-                  placeholder="(51) 99999-9999"
+                  placeholder={copyText(copy, "phone_placeholder", "(51) 99999-9999")}
                   value={phone}
                   onChange={(event) => setPhone(formatPhoneNumber(event.target.value))}
                   pattern={"\\(\\d{2}\\) (?:\\d{4}-\\d{4}|\\d{5}-\\d{4})"}
@@ -272,10 +312,10 @@ export function FaqPage() {
                   title="Informe um telefone com DDD, por exemplo (51) 3333-4444 ou (51) 99999-9999"
                   required
                 />
-                <label htmlFor="faq-message">Sua dúvida</label>
-                <textarea id="faq-message" name="message" rows={5} minLength={5} maxLength={4000} placeholder="Escreva sua pergunta aqui..." required />
+                <label htmlFor="faq-message">{copyText(copy, "message_label", "Sua dúvida")}</label>
+                <textarea id="faq-message" name="message" rows={5} minLength={5} maxLength={4000} placeholder={copyText(copy, "message_placeholder", "Escreva sua pergunta aqui...")} required />
                 <button className="button form-submit" type="submit" disabled={submitting}>
-                  {submitting ? "Enviando..." : "Enviar dúvida"} <ArrowRight size={17} />
+                  {submitting ? "Enviando..." : copyText(copy, "submit_label", "Enviar dúvida")} <ArrowRight size={17} />
                 </button>
                 {success && <p className="form-message form-success" role="status">{success}</p>}
                 {formError && <p className="form-message form-error" role="alert">{formError}</p>}
@@ -293,30 +333,31 @@ export function ShopPage() {
   const fallbackWhatsApp = (import.meta.env.VITE_WHATSAPP_NUMBER ?? "").replace(/\D/g, "");
   const whatsapp = (settings.whatsapp_number ?? fallbackWhatsApp).replace(/\D/g, "");
   const { data: products, loading, error } = useAsyncData(listPublicStoreProducts, []);
+  const { page, copy, intro } = useEditablePage("loja");
 
   return (
     <>
-      <PageMeta title="Loja" description="Produtos da Fio Bruto Barbearia." />
-      <PageBanner
-        eyebrow="LOJA FIO BRUTO"
-        title={<>Seu cuidado continua <em>em casa.</em></>}
-        body="Acompanhe por aqui os produtos selecionados para completar sua rotina de cuidados."
-      />
+      <PageMeta title={page?.title ?? "Loja"} description={page?.seo_description ?? "Produtos da Fio Bruto Barbearia."} />
+      {intro && <PageBanner
+        eyebrow={copyText(copy, "eyebrow", "LOJA FIO BRUTO")}
+        title={copyText(copy, "title", "Seu cuidado continua em casa.")}
+        body={copyText(copy, "body", "Acompanhe por aqui os produtos selecionados para completar sua rotina de cuidados.")}
+      />}
       <section className="section inner-content-section shop-section">
         <div className="shell shop-products-section">
-          <div className="shop-carousel-heading">
-            <p className="eyebrow"><span /> SELEÇÃO FIO BRUTO</p>
-            <h2>Cuide do seu <em>estilo.</em></h2>
-            <p>Produtos para cabelo, barba e para vestir a identidade da casa.</p>
-          </div>
+          {intro && <div className="shop-carousel-heading">
+            <p className="eyebrow"><span /> {copyText(copy, "section_eyebrow", "SELEÇÃO FIO BRUTO")}</p>
+            <h2>{copyText(copy, "section_title", "Cuide do seu estilo.")}</h2>
+            <p>{copyText(copy, "section_body", "Produtos para cabelo, barba e para vestir a identidade da casa.")}</p>
+          </div>}
           {loading && <p className="shop-feedback" role="status">Carregando produtos...</p>}
           {error && <p className="shop-feedback shop-feedback-error" role="alert">Não foi possível carregar os produtos. Tente novamente mais tarde.</p>}
           {!loading && !error && products?.length === 0 && (
             <div className="shop-empty-state">
               <div className="shop-empty-icon" aria-hidden="true"><PackageOpen size={28} /></div>
-              <p className="eyebrow"><span /> CATÁLOGO</p>
-              <h2>Nenhum produto por aqui, por enquanto.</h2>
-              <p>Estamos preparando uma seleção especial para completar sua rotina de cuidados.</p>
+              <p className="eyebrow"><span /> {copyText(copy, "empty_eyebrow", "CATÁLOGO")}</p>
+              <h2>{copyText(copy, "empty_title", "Nenhum produto por aqui, por enquanto.")}</h2>
+              <p>{copyText(copy, "empty_body", "Estamos preparando uma seleção especial para completar sua rotina de cuidados.")}</p>
             </div>
           )}
           {!error && products && products.length > 0 && (
@@ -377,6 +418,8 @@ export function MyBookingsPage() {
   const [bookings, setBookings] = useState<LocalBooking[]>([]);
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState("");
+  const { page, copy, intro } = useEditablePage("meushorarios");
+  const { data: services } = useAsyncData(listPublicServices, []);
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -406,7 +449,7 @@ export function MyBookingsPage() {
 
   return (
     <main className="spectral-bookings-page">
-      <PageMeta title="Meus horários" description="Consulte neste aparelho os horários que você agendou na Fio Bruto Barbearia." />
+      <PageMeta title={page?.title ?? "Meus horários"} description={page?.seo_description ?? "Consulte neste aparelho os horários que você agendou na Fio Bruto Barbearia."} />
       <HoloMosaic
         className="meus-horarios-background"
         color="#080a09"
@@ -426,26 +469,26 @@ export function MyBookingsPage() {
         flipOnClick={false}
       />
       <div className="spectral-bookings-content">
-        <PageBanner
-          eyebrow="SEUS AGENDAMENTOS"
-          title={<>Meus <em>horários.</em></>}
-          body="Consulte os agendamentos feitos neste navegador usando o mesmo telefone informado na reserva."
-        />
+        {intro && <PageBanner
+          eyebrow={copyText(copy, "eyebrow", "SEUS AGENDAMENTOS")}
+          title={copyText(copy, "title", "Meus horários.")}
+          body={copyText(copy, "body", "Consulte os agendamentos feitos neste navegador usando o mesmo telefone informado na reserva.")}
+        />}
         <section className="section inner-content-section">
           <div className="shell my-bookings-page">
             <form className="booking-form my-bookings-lookup" onSubmit={handleSearch}>
-              <p className="eyebrow"><span /> CONSULTA LOCAL</p>
-              <h2>Encontre seu horário</h2>
+              <p className="eyebrow"><span /> {copyText(copy, "form_eyebrow", "CONSULTA LOCAL")}</p>
+              <h2>{copyText(copy, "form_title", "Encontre seu horário")}</h2>
               <p className="booking-form-intro">
-                Digite o celular usado ao agendar. A busca considera apenas as reservas guardadas neste navegador.
+                {copyText(copy, "form_body", "Digite o celular usado ao agendar. A busca considera apenas as reservas guardadas neste navegador.")}
               </p>
-              <label htmlFor="my-bookings-phone">Celular com DDD</label>
+              <label htmlFor="my-bookings-phone">{copyText(copy, "phone_label", "Celular com DDD")}</label>
               <input
                 id="my-bookings-phone"
                 type="tel"
                 autoComplete="tel"
                 inputMode="numeric"
-                placeholder="(51) 99999-9999"
+                placeholder={copyText(copy, "phone_placeholder", "(51) 99999-9999")}
                 value={phone}
                 onChange={(event) => setPhone(formatCellphone(event.target.value))}
                 pattern={"\\(\\d{2}\\) \\d{5}-\\d{4}"}
@@ -456,24 +499,24 @@ export function MyBookingsPage() {
                 required
               />
               <p className="my-bookings-help" id="my-bookings-help">
-                Sem código SMS, isto não verifica a identidade: quem usar este navegador e souber o telefone poderá consultar a lista. Os horários não sincronizam com outros aparelhos e são removidos se os dados do navegador forem apagados.
+                {copyText(copy, "security_note", "Sem código SMS, isto não verifica a identidade: quem usar este navegador e souber o telefone poderá consultar a lista. Os horários não sincronizam com outros aparelhos e são removidos se os dados do navegador forem apagados.")}
               </p>
               <button className="button form-submit" type="submit">
-                Buscar horários <ArrowRight size={17} />
+                {copyText(copy, "submit_label", "Buscar horários")} <ArrowRight size={17} />
               </button>
               {error && <p className="form-message form-error" role="alert">{error}</p>}
             </form>
 
             {searched && (
               <section className="my-bookings-results" aria-live="polite">
-                <p className="eyebrow"><span /> {bookings.length ? "HORÁRIOS ENCONTRADOS" : "NENHUM HORÁRIO ENCONTRADO"}</p>
+                <p className="eyebrow"><span /> {bookings.length ? copyText(copy, "results_found_label", "HORÁRIOS ENCONTRADOS") : copyText(copy, "results_empty_label", "NENHUM HORÁRIO ENCONTRADO")}</p>
                 {bookings.length ? (
                   <div className="my-bookings-list">
                     {bookings.map((booking) => (
                       <article className="my-booking-card" key={booking.id}>
                         <div>
                           <p className="eyebrow"><span /> SERVIÇO</p>
-                          <h2>{bookingServiceLabel(booking.service)}</h2>
+                          <h2>{services?.find((service) => service.slug === booking.service)?.name ?? bookingServiceLabel(booking.service)}</h2>
                         </div>
                         <div className="my-booking-time">
                           <p><CalendarDays size={17} /><time dateTime={`${booking.date}T${booking.time}`}>{formatBookingDate(booking.date)}</time></p>
@@ -484,8 +527,8 @@ export function MyBookingsPage() {
                   </div>
                 ) : (
                   <div className="empty-state my-bookings-empty">
-                    <p>Nenhum agendamento deste telefone foi salvo neste navegador.</p>
-                    <Link className="button button-small" to="/agendamento">Agendar horário <ArrowRight size={15} /></Link>
+                    <p>{copyText(copy, "empty_message", "Nenhum agendamento deste telefone foi salvo neste navegador.")}</p>
+                    <Link className="button button-small" to="/agendamento">{copyText(copy, "booking_cta_label", "Agendar horário")} <ArrowRight size={15} /></Link>
                   </div>
                 )}
               </section>
@@ -539,7 +582,7 @@ export function ContactPage() {
   const fallbackWhatsApp = (import.meta.env.VITE_WHATSAPP_NUMBER ?? "").replace(/\D/g, "");
   const whatsapp = (settings.whatsapp_number ?? fallbackWhatsApp).replace(/\D/g, "");
   const { data: services } = useAsyncData(listPublicServices, []);
-  const { data: page } = useAsyncData(() => getPublicPage("contato"), []);
+  const { page, copy, intro } = useEditablePage("contato");
   const bookableServices = services?.filter((service) =>
     ["cabelo", "barba", "combo-completo"].includes(service.slug),
   ) ?? [];
@@ -623,18 +666,19 @@ export function ContactPage() {
       <PageMeta title={page?.title ?? "Contato e agendamento"} description={page?.seo_description ?? "Peça seu horário com a Fio Bruto Barbearia."} />
       <main className="booking-page">
         <div className="booking-page-content">
-          <PageBanner
-            eyebrow="AGENDE SEU HORÁRIO"
-            title={<>Seu próximo corte começa com <em className="booking-title-accent">um horário reservado.</em></>}
-            body="Escolha o serviço, a data e um horário disponível. Sua reserva fica pendente até a confirmação da barbearia."
+          {intro && <PageBanner
+            eyebrow={copyText(copy, "eyebrow", "AGENDE SEU HORÁRIO")}
+            title={copyText(copy, "title", "Seu próximo corte começa com um horário reservado.")}
+            body={copyText(copy, "body", "Escolha o serviço, a data e um horário disponível. Sua reserva fica pendente até a confirmação da barbearia.")}
             bodyClassName="booking-banner-description"
-          />
+          />}
           <section className="section inner-content-section" id="contato-form">
             <div className="shell contact-page-grid">
-              <div className="contact-details">
-                <p className="eyebrow"><span /> RESERVE SEU MOMENTO</p>
-                <h2>Seu estilo merece<br /><em>atenção de verdade.</em></h2>
-                <p>Escolha seu serviço e reserve um horário disponível. Atendemos de segunda a sexta, das 9h às 18h.</p>
+              {intro && <div className="contact-details">
+                <p className="eyebrow"><span /> {copyText(copy, "details_eyebrow", "RESERVE SEU MOMENTO")}</p>
+                <h2>{copyText(copy, "details_title", "Seu estilo merece atenção de verdade.")}</h2>
+                <p>{copyText(copy, "details_body", "Escolha seu serviço e reserve um horário disponível.")}</p>
+                <p className="contact-hours">{formatBusinessHours(settings.global_content)}</p>
                 <div className="booking-trust">
                   <span><ArrowRight size={15} /> Cabelo ou barba: 30 minutos</span>
                   <span><ArrowRight size={15} /> Combo completo: 60 minutos</span>
@@ -644,29 +688,29 @@ export function ContactPage() {
                 {settings.contact_phone && <p className="contact-info">{settings.contact_phone}</p>}
                 {whatsapp.length >= 10 && (
                   <a className="text-link" href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer" data-analytics="contact-whatsapp">
-                    DÚVIDAS? CHAME NO WHATSAPP <ArrowUpRight size={15} />
+                    {copyText(copy, "whatsapp_label", "DÚVIDAS? CHAME NO WHATSAPP")} <ArrowUpRight size={15} />
                   </a>
                 )}
-              </div>
+              </div>}
               <form className="booking-form contact-form" onSubmit={handleSubmit}>
-                <p className="booking-form-intro">Selecione o serviço, a data e o horário para reservar.</p>
-                <label htmlFor="contact-name">Como podemos te chamar?</label>
-                <input id="contact-name" name="name" autoComplete="name" placeholder="Seu nome" minLength={2} maxLength={100} required />
-                <label htmlFor="contact-phone">Qual seu WhatsApp?</label>
+                <p className="booking-form-intro">{copyText(copy, "booking_intro", "Selecione o serviço, a data e o horário para reservar.")}</p>
+                <label htmlFor="contact-name">{copyText(copy, "name_label", "Como podemos te chamar?")}</label>
+                <input id="contact-name" name="name" autoComplete="name" placeholder={copyText(copy, "name_placeholder", "Seu nome")} minLength={2} maxLength={100} required />
+                <label htmlFor="contact-phone">{copyText(copy, "phone_label", "Qual seu WhatsApp?")}</label>
                 <input id="contact-phone" name="phone" type="tel" autoComplete="tel" inputMode="numeric" placeholder="(51) 99999-9999" value={phone}
                   onChange={(event) => setPhone(formatCellphone(event.target.value))}
                   pattern={"\\(\\d{2}\\) \\d{5}-\\d{4}"} minLength={15} maxLength={15}
                   title="Informe um celular no formato (51) 99999-9999" required />
-                <label htmlFor="contact-service">Serviço desejado</label>
+                <label htmlFor="contact-service">{copyText(copy, "service_label", "Serviço desejado")}</label>
                 <select id="contact-service" name="service" value={selectedService} required
                   onChange={(event) => { setSelectedService(event.target.value); setSelectedTime(""); }}>
-                  <option value="">Selecione o serviço</option>
+                  <option value="">{copyText(copy, "service_placeholder", "Selecione o serviço")}</option>
                   {bookableServices.map((service) => <option key={service.id} value={service.slug}>{service.name} · {service.slug === "combo-completo" ? "60" : "30"} min</option>)}
                 </select>
-                <label htmlFor="booking-date">Data</label>
+                <label htmlFor="booking-date">{copyText(copy, "date_label", "Data")}</label>
                 <input id="booking-date" name="date" type="date" min={todayInSaoPaulo()} value={selectedDate} required
                   onChange={(event) => { setSelectedDate(event.target.value); setSelectedTime(""); }} />
-                <p className="booking-slot-label" id="booking-time-label">Horário</p>
+                <p className="booking-slot-label" id="booking-time-label">{copyText(copy, "time_label", "Horário")}</p>
                 <div className="booking-slot-grid" role="group" aria-labelledby="booking-time-label" aria-busy={loadingSlots}>
                   {!selectedService || !selectedDate ? <p className="booking-slot-message">Selecione serviço e data</p> :
                     loadingSlots ? <p className="booking-slot-message">Consultando horários...</p> :
@@ -682,10 +726,10 @@ export function ContactPage() {
                         )) : <p className="booking-slot-message">Sem horários disponíveis</p>}
                 </div>
                 {availabilityError && <p className="form-message form-error" role="alert">Não foi possível consultar os horários: {availabilityError}</p>}
-                <label htmlFor="contact-message">Observação <span className="optional-label">Opcional</span></label>
-                <textarea id="contact-message" name="message" rows={3} maxLength={4000} placeholder="Algum detalhe importante para o atendimento?" />
+                <label htmlFor="contact-message">{copyText(copy, "note_label", "Observação")} <span className="optional-label">{copyText(copy, "optional_label", "Opcional")}</span></label>
+                <textarea id="contact-message" name="message" rows={3} maxLength={4000} placeholder={copyText(copy, "note_placeholder", "Algum detalhe importante para o atendimento?")} />
                 <button className="button form-submit" type="submit" disabled={submitting}>
-                  {submitting ? "Reservando..." : "Reservar meu horário"} <ArrowRight size={17} />
+                  {submitting ? "Reservando..." : copyText(copy, "booking_button", "Reservar meu horário")} <ArrowRight size={17} />
                 </button>
                 {success && (
                   <p className="form-message form-success" role="status">
@@ -693,7 +737,7 @@ export function ContactPage() {
                   </p>
                 )}
                 {error && <p className="form-message form-error" role="alert">{error}</p>}
-                <p className="form-privacy">Seu horário será reservado como pendente até a confirmação da barbearia.</p>
+                <p className="form-privacy">{copyText(copy, "privacy_note", "Seu horário será reservado como pendente até a confirmação da barbearia.")}</p>
               </form>
             </div>
           </section>

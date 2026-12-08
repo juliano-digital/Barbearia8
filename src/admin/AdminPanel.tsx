@@ -52,6 +52,8 @@ import type {
   PageRecord,
   PageSectionRecord,
   ServiceRecord,
+  SiteGlobalContent,
+  SiteLink,
   SiteSettings,
   StoreProductRecord,
   TestimonialRecord,
@@ -68,7 +70,7 @@ const navigation = [
   { to: "/admin/media", label: "Biblioteca de imagens", icon: Images },
   { to: "/admin/settings", label: "Configurações", icon: Settings },
 ];
-const reservedPageSlugs = ["inicio", "sobre", "servicos", "faq", "contato", "agendamento", "admin", "login", "pagina"];
+const reservedPageSlugs = ["inicio", "sobre", "servicos", "faq", "contato", "agendamento", "loja", "meushorarios", "admin", "login", "pagina"];
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : "Não foi possível concluir a operação.";
@@ -397,53 +399,59 @@ function SectionEditor({ page }: { page: PageRecord }) {
 }
 
 function SectionForm({ page, section, onCancel, onSaved }: { page: PageRecord; section: PageSectionRecord | null; onCancel: () => void; onSaved: () => void }) {
-  const [content, setContent] = useState(() => JSON.stringify(section?.content ?? { title: "", body: "" }, null, 2));
+  const initialSectionKey = section?.section_key ?? sectionPresets(page.slug)[0]?.key ?? "";
+  const initialComponentType = section?.component_type
+    ?? sectionPresets(page.slug).find((preset) => preset.key === initialSectionKey)?.type
+    ?? "text";
+  const [sectionKey, setSectionKey] = useState(initialSectionKey);
+  const [componentType, setComponentType] = useState<PageSectionRecord["component_type"]>(initialComponentType);
+  const [content, setContent] = useState<Record<string, Json>>(() => {
+    const parsed: unknown = section?.content ?? {};
+    return jsonObject(parsed) ? parsed : {};
+  });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const imageUrl = getSectionImageUrl(content);
+  const fields = sectionFields(page.slug, sectionKey);
+  const imageUrl = typeof content.image_url === "string" ? content.image_url : "";
+
+  function updateValue(key: string, value: Json) {
+    setContent((current) => ({ ...current, [key]: value }));
+  }
 
   function updateSectionImage(url: string) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(content);
-    } catch {
-      parsed = {};
-    }
-    const updated: Record<string, Json> = {
-      ...(jsonObject(parsed) ? parsed : {}),
-      image_url: url,
-    };
-    setContent(JSON.stringify(updated, null, 2));
+    updateValue("image_url", url);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     const formData = new FormData(event.currentTarget);
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(content);
-    } catch {
-      setError("O conteúdo precisa ser um JSON válido.");
-      return;
-    }
-    if (!jsonObject(parsed)) {
-      setError("O conteúdo deve ser um objeto JSON.");
-      return;
-    }
-    const key = slugify(String(formData.get("section_key") ?? ""));
+    const key = slugify(sectionKey);
     if (!key) {
       setError("Informe uma chave de seção válida.");
       return;
     }
-    const type = String(formData.get("component_type") ?? "text") as PageSectionRecord["component_type"];
+    for (const [fieldKey, fieldValue] of Object.entries(content)) {
+      if (fieldKey.endsWith("_href") && typeof fieldValue === "string" && fieldValue && !isSafeAdminHref(fieldValue)) {
+        setError(`O link em “${fieldKey}” deve ser um caminho interno ou endereço HTTPS.`);
+        return;
+      }
+    }
+    if (typeof content.image_url === "string" && content.image_url && !isSafeAdminHref(content.image_url)) {
+      setError("A imagem precisa usar um caminho interno ou endereço HTTPS.");
+      return;
+    }
+    if (content.items !== undefined && (!Array.isArray(content.items) || content.items.some((item) => typeof item !== "string"))) {
+      setError("Revise os itens da faixa rotativa.");
+      return;
+    }
     setSaving(true);
     try {
       await savePageSection({
         page_id: page.id,
         section_key: key,
-        component_type: type,
-        content: parsed,
+        component_type: componentType,
+        content,
         sort_order: Number(formData.get("sort_order") ?? 0),
         is_visible: formData.get("is_visible") === "on",
       }, section?.id);
@@ -457,28 +465,218 @@ function SectionForm({ page, section, onCancel, onSaved }: { page: PageRecord; s
 
   return (
     <form className="admin-form-grid admin-inline-editor" onSubmit={(event) => void handleSubmit(event)}>
-      <label>Chave<input name="section_key" defaultValue={section?.section_key ?? ""} required /></label>
-      <label>Tipo de seção<select name="component_type" defaultValue={section?.component_type ?? "text"}>
+      <label>Seção<select value={sectionKey} onChange={(event) => {
+        const nextKey = event.target.value;
+        setSectionKey(nextKey);
+        const preset = sectionPresets(page.slug).find((item) => item.key === nextKey);
+        if (preset) setComponentType(preset.type);
+      }} disabled={Boolean(section)}>
+        {sectionKey && !sectionPresets(page.slug).some((item) => item.key === sectionKey) && <option value={sectionKey}>{sectionKey}</option>}
+        {sectionPresets(page.slug).map((preset) => <option key={preset.key} value={preset.key}>{preset.label}</option>)}
+      </select></label>
+      <label>Tipo de seção<select value={componentType} onChange={(event) => {
+        const nextType = parseSectionType(event.target.value);
+        if (nextType) setComponentType(nextType);
+      }}>
         <option value="hero">Hero</option><option value="text">Texto</option><option value="service_grid">Grade de serviços</option><option value="faq">FAQ</option><option value="testimonials">Depoimentos</option><option value="cta">CTA</option>
       </select></label>
       <label>Ordem<input name="sort_order" type="number" defaultValue={section?.sort_order ?? 0} /></label>
       <label className="admin-checkbox"><input name="is_visible" type="checkbox" defaultChecked={section?.is_visible ?? true} /> Visível</label>
-      <div className="admin-span-two"><label>Imagem da seção (opcional)</label><ImageUploader folder="pages" value={imageUrl} onUploaded={updateSectionImage} /></div>
-      <label className="admin-span-two">Conteúdo JSON<textarea value={content} onChange={(event) => setContent(event.target.value)} rows={9} spellCheck={false} /></label>
+      {fields.map((field) => field.key === "image_url" ? (
+        <div className="admin-span-two" key={field.key}>
+          <label>{field.label}</label>
+          <ImageUploader folder="pages" value={imageUrl} onUploaded={updateSectionImage} />
+          <label className="admin-section-alt">Texto alternativo<input value={typeof content.image_alt === "string" ? content.image_alt : ""} onChange={(event) => updateValue("image_alt", event.target.value)} maxLength={300} /></label>
+        </div>
+      ) : field.key === "items" ? (
+        <TickerItemsEditor
+          key={field.key}
+          items={Array.isArray(content.items) ? content.items.filter((item): item is string => typeof item === "string") : []}
+          onChange={(items) => updateValue("items", items)}
+        />
+      ) : (
+        <label className={field.multiline ? "admin-span-two" : ""} key={field.key}>
+          {field.label}
+          {field.multiline
+          ? <textarea value={sectionText(content, field.key)} onChange={(event) => updateValue(field.key, event.target.value)} rows={3} maxLength={field.maxLength ?? 2000} />
+          : <input value={sectionText(content, field.key)} onChange={(event) => updateValue(field.key, event.target.value)} maxLength={field.maxLength ?? 300} />}
+        </label>
+      ))}
+      <details className="admin-span-two">
+        <summary>Editar conteúdo avançado em JSON</summary>
+        <pre className="admin-json-preview">{JSON.stringify(content, null, 2)}</pre>
+      </details>
       {error && <div className="admin-span-two"><AdminNotice error={error} /></div>}
       <div className="admin-form-actions admin-span-two"><button className="button" disabled={saving}>{saving ? "Salvando..." : "Salvar seção"}</button><button type="button" className="admin-secondary-button" onClick={onCancel}>Cancelar</button></div>
     </form>
   );
 }
 
-function getSectionImageUrl(value: string) {
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (jsonObject(parsed) && typeof parsed.image_url === "string") return parsed.image_url;
-  } catch {
-    return "";
+function parseSectionType(value: string): PageSectionRecord["component_type"] | null {
+  switch (value) {
+    case "hero":
+    case "text":
+    case "service_grid":
+    case "faq":
+    case "testimonials":
+    case "cta":
+      return value;
+    default:
+      return null;
   }
-  return "";
+}
+
+function sectionText(content: Record<string, Json>, key: string) {
+  const value = content[key];
+  return typeof value === "string" ? value : "";
+}
+
+type SectionField = { key: string; label: string; multiline?: boolean; maxLength?: number };
+type SectionPreset = { key: string; label: string; type: PageSectionRecord["component_type"] };
+
+function sectionPresets(slug: string): SectionPreset[] {
+  if (slug === "inicio") return [
+    { key: "hero", label: "Hero principal", type: "hero" },
+    { key: "ticker", label: "Faixa rotativa", type: "text" },
+    { key: "about", label: "Apresentação", type: "text" },
+    { key: "services", label: "Serviços", type: "service_grid" },
+    { key: "testimonials", label: "Depoimentos", type: "testimonials" },
+    { key: "faq", label: "Perguntas frequentes", type: "faq" },
+    { key: "final-cta", label: "Chamada final", type: "cta" },
+  ];
+  const label = slug === "sobre" ? "Apresentação da barbearia"
+    : slug === "servicos" ? "Apresentação dos serviços"
+      : slug === "faq" ? "Apresentação das dúvidas"
+        : slug === "contato" ? "Apresentação do agendamento"
+          : slug === "loja" ? "Apresentação da loja"
+            : slug === "meushorarios" ? "Apresentação de meus horários"
+              : "Seção de conteúdo";
+  return [{ key: "intro", label, type: "text" }];
+}
+
+function sectionFields(pageSlug: string, key: string): SectionField[] {
+  if (pageSlug === "inicio" && key === "hero") return [
+    { key: "eyebrow", label: "Texto superior" }, { key: "title", label: "Título", multiline: true },
+    { key: "body", label: "Descrição", multiline: true }, { key: "image_url", label: "Imagem de fundo" },
+    { key: "cta_label", label: "Texto do botão principal" }, { key: "cta_href", label: "Destino do botão principal" },
+    { key: "secondary_cta_label", label: "Texto do botão secundário" }, { key: "secondary_cta_href", label: "Destino do botão secundário" },
+    { key: "note", label: "Nota do hero" }, { key: "stamp_first_line", label: "Primeira linha do selo" },
+    { key: "stamp_second_line", label: "Segunda linha do selo" }, { key: "scroll_label", label: "Texto do indicador de rolagem" },
+  ];
+  if (pageSlug === "inicio" && key === "ticker") return [
+    { key: "aria_label", label: "Descrição acessível da faixa" }, { key: "items", label: "Itens da faixa" },
+  ];
+  if (pageSlug === "inicio" && key === "about") return [
+    { key: "eyebrow", label: "Texto superior" }, { key: "title", label: "Título", multiline: true },
+    { key: "body", label: "Descrição", multiline: true }, { key: "image_url", label: "Imagem" },
+    { key: "image_caption", label: "Legenda da imagem" }, { key: "cta_label", label: "Texto do link" },
+    { key: "cta_href", label: "Destino do link" },
+  ];
+  if (pageSlug === "inicio" && key === "services") return [
+    { key: "eyebrow", label: "Texto superior" }, { key: "title", label: "Título" },
+    { key: "body", label: "Descrição", multiline: true }, { key: "cta_label", label: "Texto do link" },
+    { key: "cta_href", label: "Destino do link" }, { key: "detail_label", label: "Texto do link em cada serviço" },
+    { key: "empty_label", label: "Mensagem sem serviços" },
+  ];
+  if (pageSlug === "inicio" && key === "testimonials") return [
+    { key: "eyebrow", label: "Texto superior" }, { key: "title", label: "Título" },
+  ];
+  if (pageSlug === "inicio" && key === "faq") return [
+    { key: "eyebrow", label: "Texto superior" }, { key: "title", label: "Título" },
+    { key: "cta_label", label: "Texto do link" }, { key: "cta_href", label: "Destino do link" },
+  ];
+  if (pageSlug === "inicio" && key === "final-cta") return [
+    { key: "eyebrow", label: "Texto superior" }, { key: "title", label: "Título" },
+    { key: "body", label: "Descrição", multiline: true }, { key: "button_label", label: "Texto do botão" },
+    { key: "button_href", label: "Destino do botão" },
+  ];
+  if (pageSlug === "servicos") return [
+    { key: "eyebrow", label: "Texto superior" }, { key: "title", label: "Título" },
+    { key: "body", label: "Descrição", multiline: true }, { key: "empty_label", label: "Mensagem sem serviços" },
+    { key: "details_label", label: "Texto do link de detalhes" }, { key: "booking_label", label: "Texto do link de agendamento" },
+    { key: "detail_eyebrow", label: "Texto superior do detalhe do serviço" },
+    { key: "detail_heading", label: "Título do detalhe (use {servico} para inserir o nome)", multiline: true },
+    { key: "detail_cta_label", label: "Texto do botão de agendamento no detalhe" },
+  ];
+  if (pageSlug === "sobre") return [
+    { key: "eyebrow", label: "Texto do banner" }, { key: "title", label: "Título do banner" },
+    { key: "body", label: "Descrição do banner", multiline: true }, { key: "section_eyebrow", label: "Texto superior da seção" },
+    { key: "section_title", label: "Título da seção" }, { key: "paragraph_one", label: "Primeiro parágrafo", multiline: true },
+    { key: "paragraph_two", label: "Segundo parágrafo", multiline: true }, { key: "image_url", label: "Imagem" },
+    { key: "cta_label", label: "Texto do botão" }, { key: "cta_href", label: "Destino do botão" },
+  ];
+  if (pageSlug === "faq") return [
+    { key: "eyebrow", label: "Texto do banner" }, { key: "title", label: "Título do banner" },
+    { key: "body", label: "Descrição do banner", multiline: true }, { key: "form_eyebrow", label: "Texto superior do formulário" },
+    { key: "form_title", label: "Título do formulário" }, { key: "form_body", label: "Descrição do formulário", multiline: true },
+    { key: "name_label", label: "Rótulo do nome" }, { key: "name_placeholder", label: "Exemplo para o nome" },
+    { key: "phone_label", label: "Rótulo do telefone" }, { key: "phone_placeholder", label: "Exemplo para o telefone" },
+    { key: "message_label", label: "Rótulo da pergunta" }, { key: "message_placeholder", label: "Exemplo para a pergunta" },
+    { key: "submit_label", label: "Texto do botão de envio" },
+  ];
+  if (pageSlug === "contato") return [
+    { key: "eyebrow", label: "Texto do banner" }, { key: "title", label: "Título do banner" },
+    { key: "body", label: "Descrição do banner", multiline: true }, { key: "details_eyebrow", label: "Texto superior do bloco" },
+    { key: "details_title", label: "Título do bloco de contato" }, { key: "details_body", label: "Descrição do bloco", multiline: true },
+    { key: "booking_intro", label: "Introdução do formulário" }, { key: "booking_button", label: "Texto do botão de reserva" },
+    { key: "whatsapp_label", label: "Texto do link de WhatsApp" }, { key: "privacy_note", label: "Aviso de confirmação" },
+    { key: "name_label", label: "Rótulo do nome" }, { key: "name_placeholder", label: "Exemplo para o nome" },
+    { key: "phone_label", label: "Rótulo do telefone" }, { key: "phone_placeholder", label: "Exemplo para o telefone" },
+    { key: "service_label", label: "Rótulo do serviço" }, { key: "service_placeholder", label: "Opção inicial do serviço" },
+    { key: "date_label", label: "Rótulo da data" }, { key: "time_label", label: "Rótulo do horário" },
+    { key: "note_label", label: "Rótulo da observação" }, { key: "optional_label", label: "Texto de campo opcional" },
+    { key: "note_placeholder", label: "Exemplo para a observação" },
+  ];
+  if (pageSlug === "loja") return [
+    { key: "eyebrow", label: "Texto do banner" }, { key: "title", label: "Título do banner" },
+    { key: "body", label: "Descrição do banner", multiline: true }, { key: "section_eyebrow", label: "Texto superior do catálogo" },
+    { key: "section_title", label: "Título do catálogo" }, { key: "section_body", label: "Descrição do catálogo", multiline: true },
+    { key: "empty_eyebrow", label: "Texto superior sem produtos" }, { key: "empty_title", label: "Título sem produtos" },
+    { key: "empty_body", label: "Descrição sem produtos", multiline: true },
+  ];
+  if (pageSlug === "meushorarios") return [
+    { key: "eyebrow", label: "Texto do banner" }, { key: "title", label: "Título do banner" },
+    { key: "body", label: "Descrição do banner", multiline: true }, { key: "form_eyebrow", label: "Texto superior do formulário" },
+    { key: "form_title", label: "Título do formulário" }, { key: "form_body", label: "Descrição do formulário", multiline: true },
+    { key: "phone_label", label: "Rótulo do telefone" }, { key: "phone_placeholder", label: "Exemplo para o telefone" },
+    { key: "submit_label", label: "Texto do botão de busca" }, { key: "security_note", label: "Aviso sobre privacidade", multiline: true },
+    { key: "results_found_label", label: "Título quando há resultados" },
+    { key: "results_empty_label", label: "Título quando não há resultados" },
+    { key: "empty_message", label: "Mensagem sem horários", multiline: true },
+    { key: "booking_cta_label", label: "Texto para novo agendamento" },
+  ];
+  return [
+    { key: "eyebrow", label: "Texto superior" }, { key: "title", label: "Título" },
+    { key: "body", label: "Descrição", multiline: true }, { key: "image_url", label: "Imagem" },
+    { key: "cta_label", label: "Texto do botão" }, { key: "cta_href", label: "Destino do botão" },
+  ];
+}
+
+function TickerItemsEditor({ items, onChange }: { items: string[]; onChange: (items: string[]) => void }) {
+  return (
+    <fieldset className="admin-span-two admin-ticker-items">
+      <legend>Itens da faixa rotativa</legend>
+      {items.map((item, index) => (
+        <div className="admin-ticker-row" key={`ticker-${index}`}>
+          <label>Texto {index + 1}<input value={item} maxLength={100} onChange={(event) => onChange(items.map((value, itemIndex) => itemIndex === index ? event.target.value : value))} /></label>
+          <div className="admin-row-actions">
+            <button type="button" disabled={index === 0} onClick={() => {
+              const next = [...items];
+              [next[index - 1], next[index]] = [next[index], next[index - 1]];
+              onChange(next);
+            }}>Subir</button>
+            <button type="button" disabled={index === items.length - 1} onClick={() => {
+              const next = [...items];
+              [next[index + 1], next[index]] = [next[index], next[index + 1]];
+              onChange(next);
+            }}>Descer</button>
+            <button type="button" className="danger-action" onClick={() => onChange(items.filter((_, itemIndex) => itemIndex !== index))}>Remover</button>
+          </div>
+        </div>
+      ))}
+      <button type="button" className="admin-secondary-button" onClick={() => onChange([...items, ""])}>Adicionar item</button>
+    </fieldset>
+  );
 }
 
 export function ServicesManager() {
@@ -879,6 +1077,13 @@ export function SettingsManager() {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
+  function updateGlobal<K extends keyof SiteGlobalContent>(key: K, value: SiteGlobalContent[K]) {
+    setForm((current) => ({
+      ...current,
+      global_content: { ...current.global_content, [key]: value },
+    }));
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -892,6 +1097,38 @@ export function SettingsManager() {
           throw new Error("O endereço do Instagram precisa usar HTTPS.");
         }
       }
+      const links = [
+        ...form.global_content.header_navigation,
+        ...form.global_content.mobile_navigation,
+        ...form.global_content.footer_navigation,
+        ...form.global_content.legal_navigation,
+        { label: form.global_content.footer_booking_label, href: form.global_content.footer_booking_href },
+      ];
+      for (const link of links) {
+        if (!link.label.trim() || !isSafeAdminHref(link.href)) {
+          throw new Error("Revise os links do cabeçalho, rodapé e links legais. Use um caminho interno ou endereço HTTPS válido.");
+        }
+      }
+      if (form.global_content.footer_credit_url && !isSafeAdminHref(form.global_content.footer_credit_url)) {
+        throw new Error("O endereço do crédito do rodapé deve ser um caminho interno ou URL HTTPS.");
+      }
+      const timeMinutes = (value: string) => {
+        const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
+        return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+      };
+      const openingMinutes = timeMinutes(form.global_content.booking_opening_time);
+      const closingMinutes = timeMinutes(form.global_content.booking_closing_time);
+      if (
+        openingMinutes === null ||
+        closingMinutes === null ||
+        openingMinutes >= closingMinutes ||
+        openingMinutes % 30 !== 0 ||
+        closingMinutes % 30 !== 0 ||
+        !form.global_content.booking_working_days.length ||
+        form.global_content.booking_working_days.some((day) => !Number.isInteger(day) || day < 1 || day > 7)
+      ) {
+        throw new Error("Informe horários válidos em intervalos de 30 minutos e selecione ao menos um dia de atendimento.");
+      }
       await updateSiteSettings({
         business_name: form.business_name.trim(),
         logo_url: imageUrl || null,
@@ -901,11 +1138,14 @@ export function SettingsManager() {
         text_color: form.text_color,
         heading_font: form.heading_font,
         body_font: form.body_font,
+        title_scale: form.title_scale,
+        description_scale: form.description_scale,
         contact_email: form.contact_email?.trim() || null,
         contact_phone: form.contact_phone?.trim() || null,
         whatsapp_number: form.whatsapp_number?.trim() || null,
         address: form.address?.trim() || null,
         instagram_url: instagramUrl,
+        global_content: form.global_content,
       });
       await refresh();
       setSuccess("Configurações atualizadas.");
@@ -929,6 +1169,69 @@ export function SettingsManager() {
           <label>WhatsApp com DDI<input type="tel" value={form.whatsapp_number ?? ""} onChange={(event) => update("whatsapp_number", event.target.value)} placeholder="5511999999999" maxLength={20} /></label>
           <label>Instagram (URL)<input type="url" value={form.instagram_url ?? ""} onChange={(event) => update("instagram_url", event.target.value)} placeholder="https://instagram.com/..." maxLength={300} /></label>
           <label className="admin-span-two">Endereço<input value={form.address ?? ""} onChange={(event) => update("address", event.target.value)} maxLength={300} /></label>
+          <label className="admin-span-two">Texto abaixo do nome no logotipo<input value={form.global_content.brand_tagline} onChange={(event) => updateGlobal("brand_tagline", event.target.value)} maxLength={100} /></label>
+          <label>Texto do rodapé<input value={form.global_content.footer_tagline} onChange={(event) => updateGlobal("footer_tagline", event.target.value)} maxLength={300} /></label>
+          <label>CNPJ ou registro empresarial<input value={form.global_content.business_registration} onChange={(event) => updateGlobal("business_registration", event.target.value)} maxLength={40} /></label>
+          <label>Título do bloco de endereço<input value={form.global_content.footer_visit_title} onChange={(event) => updateGlobal("footer_visit_title", event.target.value)} maxLength={100} /></label>
+          <label>Texto do link de mapa<input value={form.global_content.footer_map_label} onChange={(event) => updateGlobal("footer_map_label", event.target.value)} maxLength={100} /></label>
+          <label>Título do bloco de horários<input value={form.global_content.footer_hours_title} onChange={(event) => updateGlobal("footer_hours_title", event.target.value)} maxLength={100} /></label>
+          <label>Abre às<input type="time" step={1800} value={form.global_content.booking_opening_time} onChange={(event) => updateGlobal("booking_opening_time", event.target.value)} required /></label>
+          <label>Fecha às<input type="time" step={1800} value={form.global_content.booking_closing_time} onChange={(event) => updateGlobal("booking_closing_time", event.target.value)} required /></label>
+          <fieldset className="admin-weekday-fields admin-span-two">
+            <legend>Dias de atendimento (também usados na disponibilidade de agendamento)</legend>
+            {["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"].map((day, index) => (
+              <label className="admin-checkbox" key={day}>
+                <input
+                  type="checkbox"
+                  checked={form.global_content.booking_working_days.includes(index + 1)}
+                  onChange={(event) => {
+                    const selected = new Set(form.global_content.booking_working_days);
+                    if (event.target.checked) selected.add(index + 1);
+                    else selected.delete(index + 1);
+                    updateGlobal("booking_working_days", [...selected].sort((a, b) => a - b));
+                  }}
+                />
+                {day}
+              </label>
+            ))}
+          </fieldset>
+          <label>Título do bloco de contato<input value={form.global_content.footer_contact_title} onChange={(event) => updateGlobal("footer_contact_title", event.target.value)} maxLength={100} /></label>
+          <label>Título dos links do rodapé<input value={form.global_content.footer_navigation_title} onChange={(event) => updateGlobal("footer_navigation_title", event.target.value)} maxLength={100} /></label>
+          <label>Texto do botão de agendamento<input value={form.global_content.footer_booking_label} onChange={(event) => updateGlobal("footer_booking_label", event.target.value)} maxLength={100} /></label>
+          <label>Destino do botão de agendamento<input value={form.global_content.footer_booking_href} onChange={(event) => updateGlobal("footer_booking_href", event.target.value)} maxLength={300} /></label>
+          <label>Texto do crédito no rodapé<input value={form.global_content.footer_credit_label} onChange={(event) => updateGlobal("footer_credit_label", event.target.value)} maxLength={100} /></label>
+          <label>Nome do crédito no rodapé<input value={form.global_content.footer_credit_name} onChange={(event) => updateGlobal("footer_credit_name", event.target.value)} maxLength={100} /></label>
+          <label>Link do crédito no rodapé<input value={form.global_content.footer_credit_url} onChange={(event) => updateGlobal("footer_credit_url", event.target.value)} maxLength={300} /></label>
+          <label>WhatsApp do crédito (DDI + número)<input value={form.global_content.footer_credit_whatsapp} onChange={(event) => updateGlobal("footer_credit_whatsapp", event.target.value.replace(/\D/g, ""))} maxLength={15} /></label>
+          <label>Texto do telefone do crédito<input value={form.global_content.footer_credit_phone_label} onChange={(event) => updateGlobal("footer_credit_phone_label", event.target.value)} maxLength={40} /></label>
+          <div className="admin-span-two">
+            <LinkListEditor
+              label="Menu principal"
+              links={form.global_content.header_navigation}
+              onChange={(links) => updateGlobal("header_navigation", links)}
+            />
+          </div>
+          <div className="admin-span-two">
+            <LinkListEditor
+              label="Navegação inferior do celular"
+              links={form.global_content.mobile_navigation}
+              onChange={(links) => updateGlobal("mobile_navigation", links)}
+            />
+          </div>
+          <div className="admin-span-two">
+            <LinkListEditor
+              label="Links do rodapé"
+              links={form.global_content.footer_navigation}
+              onChange={(links) => updateGlobal("footer_navigation", links)}
+            />
+          </div>
+          <div className="admin-span-two">
+            <LinkListEditor
+              label="Links legais"
+              links={form.global_content.legal_navigation}
+              onChange={(links) => updateGlobal("legal_navigation", links)}
+            />
+          </div>
           <div className="admin-color-fields admin-span-two">
             <ColorField label="Cor primária" value={form.primary_color} onChange={(value) => update("primary_color", value)} />
             <ColorField label="Cor secundária" value={form.secondary_color} onChange={(value) => update("secondary_color", value)} />
@@ -937,6 +1240,16 @@ export function SettingsManager() {
           </div>
           <label>Fonte de títulos<select value={form.heading_font} onChange={(event) => update("heading_font", event.target.value)}><FontOptions /></select></label>
           <label>Fonte de corpo<select value={form.body_font} onChange={(event) => update("body_font", event.target.value)}><FontOptions /></select></label>
+          <label className="admin-range-field">
+            Tamanho dos títulos ({form.title_scale}%)
+            <input type="range" min={80} max={120} step={5} value={form.title_scale} onChange={(event) => update("title_scale", Number(event.target.value))} />
+            <span>80% <span>120%</span></span>
+          </label>
+          <label className="admin-range-field">
+            Tamanho das descrições ({form.description_scale}%)
+            <input type="range" min={80} max={120} step={5} value={form.description_scale} onChange={(event) => update("description_scale", Number(event.target.value))} />
+            <span>80% <span>120%</span></span>
+          </label>
           {(error || settingsError || success) && <div className="admin-span-two"><AdminNotice error={error || settingsError || undefined} success={success} /></div>}
           <div className="admin-form-actions admin-span-two"><button className="button" disabled={saving}>{saving ? "Salvando..." : "Salvar configurações"}</button></div>
         </form>
@@ -945,12 +1258,83 @@ export function SettingsManager() {
   );
 }
 
+function isSafeAdminHref(value: string) {
+  return (value.startsWith("/") && !value.startsWith("//")) || /^https:\/\//i.test(value);
+}
+
+function LinkListEditor({ label, links, onChange }: { label: string; links: SiteLink[]; onChange: (links: SiteLink[]) => void }) {
+  function updateLink(index: number, key: keyof SiteLink, value: string) {
+    onChange(links.map((link, linkIndex) => linkIndex === index ? { ...link, [key]: value } : link));
+  }
+
+  return (
+    <fieldset className="admin-link-list">
+      <legend>{label}</legend>
+      {links.map((link, index) => (
+        <div className="admin-form-grid" key={`${label}-${index}`}>
+          <label>Rótulo<input value={link.label} onChange={(event) => updateLink(index, "label", event.target.value)} maxLength={100} required /></label>
+          <label>Destino<input value={link.href} onChange={(event) => updateLink(index, "href", event.target.value)} maxLength={300} required /></label>
+          <button type="button" className="danger-action" onClick={() => onChange(links.filter((_, linkIndex) => linkIndex !== index))}>Remover link</button>
+          <div className="admin-row-actions">
+            <button type="button" disabled={index === 0} onClick={() => {
+              const next = [...links];
+              [next[index - 1], next[index]] = [next[index], next[index - 1]];
+              onChange(next);
+            }}>Mover para cima</button>
+            <button type="button" disabled={index === links.length - 1} onClick={() => {
+              const next = [...links];
+              [next[index + 1], next[index]] = [next[index], next[index + 1]];
+              onChange(next);
+            }}>Mover para baixo</button>
+          </div>
+        </div>
+      ))}
+      <button type="button" className="admin-secondary-button" onClick={() => onChange([...links, { label: "", href: "" }])}>Adicionar link</button>
+    </fieldset>
+  );
+}
+
 function FontOptions() {
-  return <><option>Oswald</option><option>Manrope</option><option>Inter</option><option>Arial</option></>;
+  return <>
+    <option>Oswald</option>
+    <option>Manrope</option>
+    <option>Inter</option>
+    <option>Montserrat</option>
+    <option>Playfair Display</option>
+    <option>Lora</option>
+    <option>Roboto</option>
+    <option>Poppins</option>
+    <option>DM Sans</option>
+    <option>Archivo</option>
+    <option>Arial</option>
+  </>;
 }
 
 function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <label className="admin-color-field">{label}<span><input type="color" value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#000000"} onChange={(event) => onChange(event.target.value)} /><input value={value} onChange={(event) => onChange(event.target.value)} pattern="^#[0-9A-Fa-f]{6}$" required /></span></label>;
+  const presets = ["#00e6a0", "#b8f52a", "#38bdf8", "#f59e0b", "#f43f5e", "#a78bfa", "#f8fafc", "#080a09"];
+  return (
+    <label className="admin-color-field">
+      {label}
+      <span>
+        <input type="color" value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#000000"} onChange={(event) => onChange(event.target.value)} />
+        <input value={value} onChange={(event) => onChange(event.target.value)} pattern="^#[0-9A-Fa-f]{6}$" required />
+      </span>
+      <span className="admin-color-presets" aria-label={`Paleta de ${label.toLowerCase()}`}>
+        {presets.map((color) => (
+          <button
+            aria-label={`Usar ${color} em ${label.toLowerCase()}`}
+            aria-pressed={value.toLowerCase() === color}
+            className="admin-color-preset"
+            key={color}
+            onClick={() => onChange(color)}
+            style={{ backgroundColor: color }}
+            title={color}
+            type="button"
+          />
+        ))}
+      </span>
+    </label>
+  );
 }
 
 type MediaEntry = { path: string; url: string; name: string };

@@ -72,6 +72,11 @@ export function ImageUploader({
         <Upload size={15} />
         {uploading ? "Enviando..." : value ? "Substituir imagem" : "Enviar imagem"}
       </button>
+      {value && (
+        <button className="admin-secondary-button" type="button" onClick={() => onUploaded("")}>
+          Remover imagem
+        </button>
+      )}
       <input
         ref={fileInputRef}
         type="file"

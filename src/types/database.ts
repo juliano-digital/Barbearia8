@@ -23,12 +23,45 @@ export type SiteSettings = {
   text_color: string;
   heading_font: string;
   body_font: string;
+  title_scale: number;
+  description_scale: number;
   contact_email: string | null;
   contact_phone: string | null;
   whatsapp_number: string | null;
   address: string | null;
   instagram_url: string | null;
+  global_content: SiteGlobalContent;
   updated_at: string;
+};
+
+export type SiteLink = {
+  label: string;
+  href: string;
+};
+
+export type SiteGlobalContent = {
+  brand_tagline: string;
+  header_navigation: SiteLink[];
+  mobile_navigation: SiteLink[];
+  footer_tagline: string;
+  footer_visit_title: string;
+  footer_map_label: string;
+  footer_hours_title: string;
+  booking_opening_time: string;
+  booking_closing_time: string;
+  booking_working_days: number[];
+  footer_contact_title: string;
+  footer_navigation_title: string;
+  footer_navigation: SiteLink[];
+  legal_navigation: SiteLink[];
+  footer_booking_label: string;
+  footer_booking_href: string;
+  business_registration: string;
+  footer_credit_label: string;
+  footer_credit_name: string;
+  footer_credit_url: string;
+  footer_credit_whatsapp: string;
+  footer_credit_phone_label: string;
 };
 
 export type PageRecord = {

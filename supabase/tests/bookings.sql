@@ -1,6 +1,6 @@
 begin;
 
-select plan(20);
+select plan(26);
 
 create temporary table booking_test_state (
   test_date date,
@@ -176,7 +176,7 @@ select throws_ok(
     (select test_date from booking_test_state), '08:30', null
   )$$,
   'P0001',
-  'Escolha um horário válido de segunda a sexta, entre 9h e 18h',
+  'Escolha um horário válido dentro dos dias e do expediente configurados',
   'a reservation cannot start before opening'
 );
 
@@ -186,7 +186,7 @@ select throws_ok(
     (select test_date from booking_test_state), '18:00', null
   )$$,
   'P0001',
-  'Escolha um horário válido de segunda a sexta, entre 9h e 18h',
+  'Escolha um horário válido dentro dos dias e do expediente configurados',
   'a reservation cannot start at closing'
 );
 
@@ -197,8 +197,71 @@ select throws_ok(
      from booking_test_state), '09:00', null
   )$$,
   'P0001',
-  'Escolha um horário válido de segunda a sexta, entre 9h e 18h',
+  'Escolha um horário válido dentro dos dias e do expediente configurados',
   'a reservation cannot be made on Saturday'
+);
+
+select lives_ok(
+  $$update public.site_settings
+    set global_content = global_content || jsonb_build_object(
+      'booking_opening_time', '10:00',
+      'booking_closing_time', '17:00',
+      'booking_working_days', '[1,2,3,4,5,6]'::jsonb
+    )
+    where id = 'global'$$,
+  'the configured business hours can be updated'
+);
+
+select is(
+  (select count(*)
+   from booking_test_state s,
+     public.get_booking_slots(s.test_date, 'cabelo') slots
+   where slots.slot in ('10:00', '16:30')),
+  2::bigint,
+  'availability uses the configured opening and closing times'
+);
+
+select ok(
+  exists (
+    select 1
+    from booking_test_state s,
+      public.get_available_booking_slots(
+        s.test_date + (6 - extract(isodow from s.test_date)::integer),
+        'cabelo'
+      )
+    where slot = '10:00'
+  ),
+  'availability uses configured working days'
+);
+
+select ok(
+  not exists (
+    select 1
+    from booking_test_state s,
+      public.get_available_booking_slots(s.test_date, 'combo-completo')
+    where slot = '16:30'
+  ),
+  'configured closing time still accounts for service duration'
+);
+
+select throws_ok(
+  $$select public.reserve_booking(
+    'Configured Opening Test', '11999999991', 'cabelo',
+    (select test_date from booking_test_state), '09:30', null
+  )$$,
+  'P0001',
+  'Escolha um horário válido dentro dos dias e do expediente configurados',
+  'reservations cannot start before the configured opening time'
+);
+
+select throws_ok(
+  $$select public.reserve_booking(
+    'Configured Closing Test', '11999999990', 'cabelo',
+    (select test_date from booking_test_state), '17:00', null
+  )$$,
+  'P0001',
+  'Escolha um horário válido dentro dos dias e do expediente configurados',
+  'reservations cannot start at the configured closing time'
 );
 
 select * from finish();

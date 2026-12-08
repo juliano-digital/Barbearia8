@@ -15,10 +15,12 @@ npm run dev
 Apply the booking migration after the existing migrations. It creates a
 separate `bookings` table, availability/reservation RPCs, admin-only status
 management, and a database exclusion constraint that prevents overlapping
-pending or confirmed reservations, including concurrent submissions. Hours
-are Monday-Friday, 09:00-18:00 in `America/Sao_Paulo`; hair and beard take 30
-minutes and the combo takes 60. Cancellation releases the interval. The SQL
-integration checks are in `supabase/tests/bookings.sql`.
+pending or confirmed reservations, including concurrent submissions. The
+default hours are Monday-Friday, 09:00-18:00 in `America/Sao_Paulo`; an
+administrator can change opening time, closing time, and working days in
+`/admin/settings`. Availability and reservation RPCs read the same settings.
+Hair and beard take 30 minutes and the combo takes 60. Cancellation releases
+the interval. The SQL integration checks are in `supabase/tests/bookings.sql`.
 Run them after starting the local Supabase stack with
 `supabase test db --local supabase/tests/bookings.sql`.
 
@@ -51,6 +53,8 @@ To create the first administrator:
 
 The CMS supports pages and JSON content sections, services, FAQs, authorized
 testimonials, contact requests, business/theme settings, and image uploads.
+The editable-content migration adds structured controls for page sections,
+homepage marquee items, global navigation/footer copy, and booking hours.
 The `loja` migration adds the store catalog; administrators manage products at
 `/admin/loja`, and the public `/loja` page displays product images, prices,
 stock, and availability.

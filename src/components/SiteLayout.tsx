@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useSiteSettings } from "../context/SiteSettingsContext";
+import { formatBusinessHours, formatClosedDays, safeSiteHref } from "../lib/siteContent";
+import type { SiteLink } from "../types/database";
 import {
   readAnalyticsConsent,
   clearAnalyticsConsent,
@@ -37,16 +39,21 @@ export function SiteLayout() {
   );
   const location = useLocation();
   const { settings } = useSiteSettings();
+  const globalContent = settings.global_content;
+  const mobileNavigation = globalContent.mobile_navigation;
   const instagramUrl = safeHttpsUrl(settings.instagram_url);
-  const address = "Rua Farroupilha, 4545 - Centro, Canoas - RS, 92032-090";
-  const phone = "3030303030";
+  const address = settings.address?.trim() ?? "";
+  const phone = settings.contact_phone?.trim() ?? "";
   const phoneDigits = phone.replace(/\D/g, "");
   const whatsapp = (
     settings.whatsapp_number ??
     import.meta.env.VITE_WHATSAPP_NUMBER ??
     ""
   ).replace(/\D/g, "");
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+  const creditWhatsapp = globalContent.footer_credit_whatsapp.replace(/\D/g, "");
+  const mapsUrl = address
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
+    : "";
 
   useEffect(() => {
     setMenuOpen(false);
@@ -100,19 +107,14 @@ export function SiteLayout() {
             aria-label="Navegação principal"
             className={menuOpen ? "mobile-nav mobile-nav-open" : "mobile-nav"}
           >
-            <NavLink to="/" end>Início</NavLink>
-            <NavLink to="/servicos">Serviços</NavLink>
-            <NavLink to="/loja">Loja</NavLink>
-            <NavLink to="/faq">Dúvidas</NavLink>
-            <NavLink to="/meushorarios">Meus horários</NavLink>
+            {globalContent.header_navigation.map((item, index) => (
+              <SiteLinkItem key={`${item.href}-${index}`} item={item} className={item.href === "/agendamento" ? "button button-small nav-booking" : undefined} />
+            ))}
             <ThemeToggle
               theme={siteTheme}
               onToggle={toggleSiteTheme}
               className="header-theme-toggle"
             />
-            <NavLink to="/agendamento" className="button button-small nav-booking" data-analytics="booking">
-              Agendamento <ArrowUpRight size={15} />
-            </NavLink>
           </nav>
           <button
             type="button"
@@ -132,31 +134,35 @@ export function SiteLayout() {
         <div className="shell footer-main">
           <section className="footer-block footer-brand-block">
             <BrandLink />
-            <p>Tradição, estilo e precisão em cada corte.</p>
-            <Link className="button button-small footer-booking" to="/agendamento" data-analytics="footer-booking">
-              Agendar horário <ArrowRight size={15} />
-            </Link>
+            <p>{globalContent.footer_tagline}</p>
+            <SiteLinkItem item={{ label: globalContent.footer_booking_label, href: globalContent.footer_booking_href }} className="button button-small footer-booking" analytics="footer-booking">
+              <ArrowRight size={15} />
+            </SiteLinkItem>
           </section>
 
           <section className="footer-block">
-            <h2>Visite a barbearia</h2>
-            <a className="footer-detail-link" href={mapsUrl} target="_blank" rel="noreferrer">
-              <MapPin size={17} />
-              <span>{address}</span>
-            </a>
-            <a className="footer-text-link" href={mapsUrl} target="_blank" rel="noreferrer">
-              Como chegar <ArrowUpRight size={14} />
-            </a>
+            <h2>{globalContent.footer_visit_title}</h2>
+            {address && mapsUrl && (
+              <>
+                <a className="footer-detail-link" href={mapsUrl} target="_blank" rel="noreferrer">
+                  <MapPin size={17} />
+                  <span>{address}</span>
+                </a>
+                <a className="footer-text-link" href={mapsUrl} target="_blank" rel="noreferrer">
+                  {globalContent.footer_map_label} <ArrowUpRight size={14} />
+                </a>
+              </>
+            )}
           </section>
 
           <section className="footer-block">
-            <h2>Horários</h2>
-            <p className="footer-detail"><Clock3 size={17} /><span>Seg a sex: 09h às 18h</span></p>
-            <p className="footer-hours-note">Sáb e dom: fechado</p>
+            <h2>{globalContent.footer_hours_title}</h2>
+            <p className="footer-detail"><Clock3 size={17} /><span>{formatBusinessHours(globalContent)}</span></p>
+            {formatClosedDays(globalContent) && <p className="footer-hours-note">{formatClosedDays(globalContent)}</p>}
           </section>
 
           <section className="footer-block">
-            <h2>Contato</h2>
+            <h2>{globalContent.footer_contact_title}</h2>
             {whatsapp.length >= 10 && whatsapp.length <= 15 && (
               <a className="footer-detail-link" href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer" data-analytics="footer-whatsapp">
                 <MessageCircle size={17} />
@@ -167,6 +173,11 @@ export function SiteLayout() {
               <a className="footer-detail-link" href={`tel:${phoneDigits}`}>
                 <Phone size={17} />
                 <span>{phone}</span>
+              </a>
+            )}
+            {settings.contact_email && (
+              <a className="footer-detail-link" href={`mailto:${settings.contact_email}`}>
+                <span>{settings.contact_email}</span>
               </a>
             )}
             {instagramUrl && (
@@ -183,55 +194,44 @@ export function SiteLayout() {
           </section>
 
           <section className="footer-block">
-            <h2>Navegação</h2>
+            <h2>{globalContent.footer_navigation_title}</h2>
             <nav className="footer-nav" aria-label="Links úteis">
-              <Link to="/">Início</Link>
-              <Link to="/servicos">Serviços</Link>
-              <Link to="/loja">Loja</Link>
-              <Link to="/faq">Dúvidas</Link>
-              <Link to="/meushorarios">Meus horários</Link>
+              {globalContent.footer_navigation.map((item, index) => (
+                <SiteLinkItem key={`${item.href}-${index}`} item={item} />
+              ))}
             </nav>
           </section>
         </div>
         <div className="shell footer-bottom">
           <span>© {new Date().getFullYear()} {settings.business_name.toUpperCase()}. Todos os direitos reservados.</span>
-          <span>CNPJ: 999999999999</span>
+          {globalContent.business_registration && <span>{globalContent.business_registration}</span>}
           <div className="footer-legal-links">
-            <Link to="/pagina/politica-de-privacidade">Política de Privacidade</Link>
-            <Link to="/pagina/termos-de-uso">Termos de Uso</Link>
+            {globalContent.legal_navigation.map((item, index) => (
+              <SiteLinkItem key={`${item.href}-${index}`} item={item} />
+            ))}
             <button type="button" className="privacy-settings-link" onClick={() => { clearAnalyticsConsent(); setConsent(null); }}>
               Preferências de privacidade
             </button>
           </div>
           <span className="footer-credit">
-            Desenvolvido por <a href="https://juliano.appmodelo.com" target="_blank" rel="noreferrer">Juliano / DevLocal</a>
-            <a href="https://wa.me/5551993667248" target="_blank" rel="noreferrer" aria-label="Fale com o desenvolvedor pelo WhatsApp">(51) 99366-7248</a>
+            {globalContent.footer_credit_label}{" "}
+            {globalContent.footer_credit_url && (
+              <a href={safeSiteHref(globalContent.footer_credit_url)} target="_blank" rel="noreferrer">{globalContent.footer_credit_name}</a>
+            )}
+            {creditWhatsapp.length >= 10 && creditWhatsapp.length <= 15 && (
+              <a href={`https://wa.me/${creditWhatsapp}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${globalContent.footer_credit_phone_label}`}>
+                {globalContent.footer_credit_phone_label}
+              </a>
+            )}
           </span>
           <PwaInstallPrompt app="client" />
         </div>
       </footer>
 
       <nav className="mobile-bottom-nav" aria-label="Navegação principal mobile">
-        <NavLink to="/" end>
-          <House size={20} aria-hidden="true" />
-          <span>Início</span>
-        </NavLink>
-        <NavLink to="/servicos">
-          <Scissors size={20} aria-hidden="true" />
-          <span>Serviços</span>
-        </NavLink>
-        <NavLink className="mobile-bottom-nav-booking" to="/agendamento" data-analytics="mobile-booking">
-          <span className="bottom-nav-cta-icon"><CalendarDays size={20} aria-hidden="true" /></span>
-          <span>Agendar</span>
-        </NavLink>
-        <NavLink to="/loja">
-          <ShoppingBag size={20} aria-hidden="true" />
-          <span>Loja</span>
-        </NavLink>
-        <NavLink to="/meushorarios" aria-label="Meus horários">
-          <Clock3 size={20} aria-hidden="true" />
-          <span>Horários</span>
-        </NavLink>
+        {mobileNavigation.map((item, index) => (
+          <MobileSiteLink key={`${item.href}-${index}`} item={item} />
+        ))}
         <ThemeToggle
           theme={siteTheme}
           onToggle={toggleSiteTheme}
@@ -291,6 +291,50 @@ function ThemeToggle({
   );
 }
 
+function SiteLinkItem({
+  item,
+  className,
+  analytics,
+  children,
+}: {
+  item: SiteLink;
+  className?: string;
+  analytics?: string;
+  children?: ReactNode;
+}) {
+  const href = safeSiteHref(item.href);
+  const content = <>{children}<span>{item.label}</span></>;
+  if (href.startsWith("https://")) {
+    return <a className={className} href={href} target="_blank" rel="noreferrer" data-analytics={analytics}>{content}</a>;
+  }
+  return (
+    <NavLink
+      to={href}
+      end={href === "/"}
+      className={({ isActive }) => [className, isActive && !className?.includes("button") ? "active" : ""].filter(Boolean).join(" ")}
+      data-analytics={analytics}
+    >
+      {content}
+    </NavLink>
+  );
+}
+
+function MobileSiteLink({ item }: { item: SiteLink }) {
+  const href = safeSiteHref(item.href);
+  const icon = href === "/" ? <House size={20} aria-hidden="true" />
+    : href === "/servicos" ? <Scissors size={20} aria-hidden="true" />
+      : href === "/loja" ? <ShoppingBag size={20} aria-hidden="true" />
+        : href === "/agendamento" ? <CalendarDays size={20} aria-hidden="true" />
+          : href === "/meushorarios" ? <Clock3 size={20} aria-hidden="true" />
+            : <ArrowUpRight size={20} aria-hidden="true" />;
+  const className = href === "/agendamento" ? "mobile-bottom-nav-booking" : undefined;
+  return (
+    <SiteLinkItem item={item} className={className} analytics={href === "/agendamento" ? "mobile-booking" : undefined}>
+      {className ? <span className="bottom-nav-cta-icon">{icon}</span> : icon}
+    </SiteLinkItem>
+  );
+}
+
 function BrandLink() {
   const { settings } = useSiteSettings();
 
@@ -303,7 +347,7 @@ function BrandLink() {
       )}
       <span>
         {settings.business_name.toUpperCase()}
-        <small>BARBEARIA AUTORAL</small>
+        <small>{settings.global_content.brand_tagline}</small>
       </span>
     </Link>
   );
